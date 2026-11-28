@@ -7741,6 +7741,10 @@ var TASK_FIELDS = [
 var fieldById = (id) => TASK_FIELDS.find((f) => f.id === id);
 
 // src/operations.ts
+var MAX_INSERT_COUNT = 100;
+function insertCount(count) {
+  return count !== void 0 && Number.isInteger(count) && count >= 1 ? Math.min(count, MAX_INSERT_COUNT) : 1;
+}
 var ZOOM_MIN = 25;
 var ZOOM_MAX = 400;
 var ZOOM_DEFAULT = 100;
@@ -7813,15 +7817,20 @@ function applyStructuralOpV2(model, op) {
     // ── Row operations ────────────────────────────────────────────────────
     case "insert-row": {
       const existing = new Set(model.rows.map((r) => r.id));
-      const newRow = { id: genId("r", existing), cells: {} };
+      const added = [];
+      for (let i = insertCount(op.count); i > 0; i--) {
+        const row = { id: genId("r", existing), cells: {} };
+        added.push(row);
+      }
       const idx = op.afterRowId === null ? 0 : model.rows.findIndex((r) => r.id === op.afterRowId) + 1;
       const finalIdx = Math.max(0, idx);
-      model.rows.splice(finalIdx, 0, newRow);
+      model.rows.splice(finalIdx, 0, ...added);
       const prevRow = finalIdx > 0 ? model.rows[finalIdx - 1] : void 0;
       if (prevRow) {
         for (const col of model.columns) {
           const prevRule = model.styles.find((s) => s.target === `${prevRow.id}.${col.id}`);
-          if (prevRule?.align) model.styles.push({ target: `${newRow.id}.${col.id}`, align: prevRule.align });
+          if (!prevRule?.align) continue;
+          for (const row of added) model.styles.push({ target: `${row.id}.${col.id}`, align: prevRule.align });
         }
       }
       break;
@@ -7866,9 +7875,13 @@ function applyStructuralOpV2(model, op) {
     // ── Column operations ─────────────────────────────────────────────────
     case "insert-col": {
       const existing = new Set(model.columns.map((c) => c.id));
-      const newCol = { id: genId("c", existing), name: "" };
+      const added = [];
+      for (let i = insertCount(op.count); i > 0; i--) {
+        const col = { id: genId("c", existing), name: "" };
+        added.push(col);
+      }
       const idx = op.afterColId === null ? 0 : model.columns.findIndex((c) => c.id === op.afterColId) + 1;
-      model.columns.splice(Math.max(0, idx), 0, newCol);
+      model.columns.splice(Math.max(0, idx), 0, ...added);
       break;
     }
     case "delete-col": {
@@ -9592,6 +9605,7 @@ var USAGE = `rich-table <command> <note.md> [options]
 
 Operations are the same JSON the plugin uses internally, e.g.
   {"type":"insert-row","afterRowId":null}
+  {"type":"insert-col","afterColId":"c_a","count":3}      (count: 1 to 100, default 1)
   {"type":"fill-cells","cells":[{"rowId":"r_a","colId":"c_a"}],"values":["1"]}
 Row and column ids come from "show".`;
 function arg(args, name) {

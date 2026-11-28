@@ -319,7 +319,7 @@ test.describe('choosing what a column shows', () => {
 	test('a column inserted from the header menu, given a field, shows it for every task', async ({ page, renderBlock }) => {
 		const b = await renderBlock(block('tags include #work'), { tasksFrom: NOTES });
 		await openHeader(page, 2);
-		await page.locator('.bt-cell-panel .bt-cp-item', { hasText: 'Insert column after' }).click();
+		await page.locator('.bt-cell-panel .bt-cp-item', { hasText: 'column(s) after' }).locator('.bt-cp-item-icon').click();
 		await expect.poll(async () => (await b.noteText()).match(/- id: c_/g)?.length).toBe(4);
 		await b.reprocess();
 		await expect(page.locator('th.bt-th')).toHaveCount(4);

@@ -11,6 +11,7 @@ import { copyRangeToClipboard, copyRangeAsMarkdown } from './renderClipboard';
 import { pinHover, showMenuPinned } from './renderHoverPin';
 import type { TableEdits, TableOp, TableOpType } from './tableEdits';
 import { placePanel } from './panelPlace';
+import { MAX_INSERT_COUNT } from './operations';
 
 export interface CellOpDef {
 	icon:    string;
@@ -20,7 +21,21 @@ export interface CellOpDef {
 	emits?:  readonly TableOpType[];
 	/** Receives the triggering click event — lets an op open its own native
 	 *  Obsidian Menu (e.g. a "more options" flyout) positioned at the click. */
-	action:  (evt: MouseEvent) => void;
+	action:  (evt: MouseEvent, count: number) => void;
+	/** The row has a box for a number, where `{n}` is in `label`; `action` gets the number (1 for an entry without a box). */
+	counted?: boolean;
+}
+
+/** A label with the count box in it, as the text before the box and the text after it. */
+export function splitCountLabel(label: string): { before: string; after: string } {
+	const at = label.indexOf('{n}');
+	return at < 0 ? { before: label, after: '' } : { before: label.slice(0, at), after: label.slice(at + 3) };
+}
+
+/** The number a count box holds, as a whole number from 1 to `max`; 1 when it holds anything else. */
+export function readCount(text: string, max: number): number {
+	const n = Math.floor(Number(text.trim()));
+	return Number.isFinite(n) && n >= 1 ? Math.min(n, max) : 1;
 }
 
 /** A thin visual divider between groups of cell-op buttons. */
@@ -432,8 +447,23 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 			const item = panel.createDiv({ cls: `bt-cp-item${op.danger ? ' bt-cp-danger' : ''}` });
 			const iconEl = item.createSpan({ cls: 'bt-cp-item-icon' });
 			setIcon(iconEl, op.icon);
+			if (op.counted) {
+				const { before, after } = splitCountLabel(op.label);
+				item.createSpan({ text: before });
+				const box = item.createEl('input', { cls: 'bt-cp-count', attr: { type: 'number', min: '1', max: String(MAX_INSERT_COUNT), step: '1', value: '1', 'aria-label': op.label.replace('{n}', '') } });
+				item.createSpan({ text: after });
+				const go = (evt: MouseEvent | KeyboardEvent) => { op.action(evt as MouseEvent, readCount(box.value, MAX_INSERT_COUNT)); close(false); };
+				// Typing in the box is not choosing the entry: only a click elsewhere on the row, or Enter in the box, is.
+				box.addEventListener('click', (evt: MouseEvent) => evt.stopPropagation());
+				box.addEventListener('keydown', (evt: KeyboardEvent) => {
+					evt.stopPropagation();
+					if (evt.key === 'Enter') { evt.preventDefault(); go(evt); }
+				});
+				item.addEventListener('click', go);
+				continue;
+			}
 			item.createSpan({ text: op.label });
-			item.addEventListener('click', (evt: MouseEvent) => { op.action(evt); close(false); });
+			item.addEventListener('click', (evt: MouseEvent) => { op.action(evt, 1); close(false); });
 		}
 		panel.createDiv({ cls: 'bt-cp-divider' });
 	}

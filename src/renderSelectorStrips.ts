@@ -837,10 +837,10 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 			const fillOps: CellOpEntry[] = fill ? [{ divider: true }, fill] : [];
 
 			const cellOps: CellOpEntry[] = withEdits(axis === 'col' ? [
-				{ emits: ['insert-col'], icon: 'arrow-left',  label: t('insertColBefore'),
-					action: () => void onStructuralOp({ type: 'insert-col', afterColId: afterLeft }) },
-				{ emits: ['insert-col'], icon: 'arrow-right', label: t('insertColAfter'),
-					action: () => void onStructuralOp({ type: 'insert-col', afterColId: afterRight }) },
+				{ emits: ['insert-col'], icon: 'arrow-left',  label: t('insertColBefore'), counted: true,
+					action: (_evt, count) => void onStructuralOp({ type: 'insert-col', afterColId: afterLeft, count }) },
+				{ emits: ['insert-col'], icon: 'arrow-right', label: t('insertColAfter'), counted: true,
+					action: (_evt, count) => void onStructuralOp({ type: 'insert-col', afterColId: afterRight, count }) },
 				{ divider: true },
 				{ emits: ['hide-col'], icon: 'eye-off', label: hideColsLabel(lo, hi, colIndexToLetter),
 					action: () => { for (let ci = lo; ci <= hi; ci++) { const id = colId(model, ci); if (id) void onStructuralOp({ type: 'hide-col', colId: id }); } } },
@@ -880,10 +880,10 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 				{ divider: true },
 				...copyOps,
 			] : lo === 0 && hi === 0 ? [...copyOps, { divider: true }, ...freezeRowOps] : [  // no hide/delete for header row
-				{ emits: ['insert-row'], icon: 'arrow-up',   label: t('insertRowAbove'),
-					action: () => void onStructuralOp({ type: 'insert-row', afterRowId: afterAbove }) },
-				{ emits: ['insert-row'], icon: 'arrow-down', label: t('insertRowBelow'),
-					action: () => void onStructuralOp({ type: 'insert-row', afterRowId: afterBelow }) },
+				{ emits: ['insert-row'], icon: 'arrow-up',   label: t('insertRowAbove'), counted: true,
+					action: (_evt, count) => void onStructuralOp({ type: 'insert-row', afterRowId: afterAbove, count }) },
+				{ emits: ['insert-row'], icon: 'arrow-down', label: t('insertRowBelow'), counted: true,
+					action: (_evt, count) => void onStructuralOp({ type: 'insert-row', afterRowId: afterBelow, count }) },
 				{ divider: true },
 				{ emits: ['hide-row'], icon: 'eye-off', label: hideRowsLabel(lo, hi),
 					action: () => { for (let ri = lo; ri <= hi; ri++) { const id = rowId(model, ri); if (id) void onStructuralOp({ type: 'hide-row', rowId: id }); } } },

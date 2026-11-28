@@ -2,10 +2,10 @@ import type { Dict } from './en';
 
 export const ja: Dict = {
 	unmergeCells:    'セルの結合を解除',
-	insertRowAbove:  '上に行を挿入',
-	insertRowBelow:  '下に行を挿入',
-	insertColBefore: '左に列を挿入',
-	insertColAfter:  '右に列を挿入',
+	insertRowAbove:  '上に {n} 行を挿入',
+	insertRowBelow:  '下に {n} 行を挿入',
+	insertColBefore: '左に {n} 列を挿入',
+	insertColAfter:  '右に {n} 列を挿入',
 	mergeCells:      'セルを結合',
 	splitCellRow:    '2行に分割',
 	splitCellCol:    '2列に分割',

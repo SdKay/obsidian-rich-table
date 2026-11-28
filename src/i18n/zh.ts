@@ -2,10 +2,10 @@ import type { Dict } from './en';
 
 export const zh: Dict = {
 	unmergeCells:    '取消合并',
-	insertRowAbove:  '在上方插入行',
-	insertRowBelow:  '在下方插入行',
-	insertColBefore: '在左侧插入列',
-	insertColAfter:  '在右侧插入列',
+	insertRowAbove:  '在上方插入 {n} 行',
+	insertRowBelow:  '在下方插入 {n} 行',
+	insertColBefore: '在左侧插入 {n} 列',
+	insertColAfter:  '在右侧插入 {n} 列',
 	mergeCells:      '合并单元格',
 	splitCellRow:    '拆分为两行',
 	splitCellCol:    '拆分为两列',

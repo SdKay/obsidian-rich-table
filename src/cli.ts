@@ -18,6 +18,7 @@ const USAGE = `rich-table <command> <note.md> [options]
 
 Operations are the same JSON the plugin uses internally, e.g.
   {"type":"insert-row","afterRowId":null}
+  {"type":"insert-col","afterColId":"c_a","count":3}      (count: 1 to 100, default 1)
   {"type":"fill-cells","cells":[{"rowId":"r_a","colId":"c_a"}],"values":["1"]}
 Row and column ids come from "show".`;
 

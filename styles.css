@@ -2279,6 +2279,18 @@
 	text-align: center;
 }
 
+.bt-cp-item .bt-cp-count {
+	width: 44px;
+	height: 22px;
+	padding: 0 var(--size-4-1);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	text-align: center;
+}
+
 .bt-sp-footer {
 	padding: var(--size-4-2) var(--size-4-3);
 	border-top: 1px solid var(--background-modifier-border);

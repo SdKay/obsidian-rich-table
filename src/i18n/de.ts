@@ -2,10 +2,10 @@ import type { Dict } from './en';
 
 export const de: Dict = {
 	unmergeCells:    'Zellverbund aufheben',
-	insertRowAbove:  'Zeile oberhalb einfügen',
-	insertRowBelow:  'Zeile unterhalb einfügen',
-	insertColBefore: 'Spalte links einfügen',
-	insertColAfter:  'Spalte rechts einfügen',
+	insertRowAbove:  '{n} Zeile(n) oberhalb einfügen',
+	insertRowBelow:  '{n} Zeile(n) unterhalb einfügen',
+	insertColBefore: '{n} Spalte(n) links einfügen',
+	insertColAfter:  '{n} Spalte(n) rechts einfügen',
 	mergeCells:      'Zellen verbinden',
 	splitCellRow:    'In 2 Zeilen teilen',
 	splitCellCol:    'In 2 Spalten teilen',

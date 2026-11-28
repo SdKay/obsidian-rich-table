@@ -313,9 +313,9 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 			...(merge && (merge.endCol > merge.startCol || merge.endRow > merge.startRow) ? [{ icon: 'table-2', label: t('unmergeCells'), emits: ['unmerge-cells'],
 				action: () => run({ type: 'unmerge-cells', anchorRowId: merge.anchorRowId, anchorColId: merge.anchorColId }) }] as CellOpEntry[] : []),
 			// Insert first data row: afterRowId = null (insert before all data rows)
-			{ icon: 'arrow-down',  label: t('insertRowBelow'),  emits: ['insert-row'], action: () => run({ type: 'insert-row', afterRowId: null }) },
-			{ icon: 'arrow-left',  label: t('insertColBefore'), emits: ['insert-col'], action: () => run({ type: 'insert-col', afterColId: colIdx > 0 ? (model.columns[colIdx - 1]?.id ?? null) : null }) },
-			{ icon: 'arrow-right', label: t('insertColAfter'),  emits: ['insert-col'], action: () => run({ type: 'insert-col', afterColId: col.id }) },
+			{ icon: 'arrow-down',  label: t('insertRowBelow'),  counted: true, emits: ['insert-row'], action: (_evt, count) => run({ type: 'insert-row', afterRowId: null, count }) },
+			{ icon: 'arrow-left',  label: t('insertColBefore'), counted: true, emits: ['insert-col'], action: (_evt, count) => run({ type: 'insert-col', afterColId: colIdx > 0 ? (model.columns[colIdx - 1]?.id ?? null) : null, count }) },
+			{ icon: 'arrow-right', label: t('insertColAfter'),  counted: true, emits: ['insert-col'], action: (_evt, count) => run({ type: 'insert-col', afterColId: col.id, count }) },
 			{ icon: 'eye-off',     label: t('hideColumn'),      emits: ['hide-col'],   action: () => run({ type: 'hide-col', colId: col.id }) },
 			{ icon: 'trash',       label: t('deleteColumn'), danger: true, emits: ['delete-col'], action: () => run({ type: 'delete-col', colId: col.id }) },
 			{ divider: true },

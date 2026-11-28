@@ -2,10 +2,10 @@ import type { Dict } from './en';
 
 export const fr: Dict = {
 	unmergeCells:    'Annuler la fusion',
-	insertRowAbove:  'Insérer une ligne au-dessus',
-	insertRowBelow:  'Insérer une ligne en dessous',
-	insertColBefore: 'Insérer une colonne à gauche',
-	insertColAfter:  'Insérer une colonne à droite',
+	insertRowAbove:  'Insérer {n} ligne(s) au-dessus',
+	insertRowBelow:  'Insérer {n} ligne(s) en dessous',
+	insertColBefore: 'Insérer {n} colonne(s) à gauche',
+	insertColAfter:  'Insérer {n} colonne(s) à droite',
 	mergeCells:      'Fusionner les cellules',
 	splitCellRow:    'Diviser en 2 lignes',
 	splitCellCol:    'Diviser en 2 colonnes',

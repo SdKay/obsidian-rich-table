@@ -2,10 +2,10 @@ import type { Dict } from './en';
 
 export const ko: Dict = {
 	unmergeCells:    '셀 병합 해제',
-	insertRowAbove:  '위에 행 삽입',
-	insertRowBelow:  '아래에 행 삽입',
-	insertColBefore: '왼쪽에 열 삽입',
-	insertColAfter:  '오른쪽에 열 삽입',
+	insertRowAbove:  '위에 {n}개 행 삽입',
+	insertRowBelow:  '아래에 {n}개 행 삽입',
+	insertColBefore: '왼쪽에 {n}개 열 삽입',
+	insertColAfter:  '오른쪽에 {n}개 열 삽입',
 	mergeCells:      '셀 병합',
 	splitCellRow:    '2개 행으로 분할',
 	splitCellCol:    '2개 열로 분할',

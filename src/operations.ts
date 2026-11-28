@@ -11,14 +11,22 @@ import { fieldById } from './tasks/taskFields';
  * afterRowId / afterColId = null means "insert at the beginning".
  * Row operations never include the header row (rows[] is data rows only).
  */
+/** The most rows or columns one insert adds; a slip of the finger in the count box must not bury the table. */
+export const MAX_INSERT_COUNT = 100;
+
+/** How many an insert adds: a whole number from 1 to MAX_INSERT_COUNT, and 1 for anything else. */
+function insertCount(count: number | undefined): number {
+	return count !== undefined && Number.isInteger(count) && count >= 1 ? Math.min(count, MAX_INSERT_COUNT) : 1;
+}
+
 export type StructuralOpV2 =
-	| { type: 'insert-row';      afterRowId: string | null }
+	| { type: 'insert-row';      afterRowId: string | null; count?: number }
 	| { type: 'delete-row';      rowId: string }
 	| { type: 'move-row';        fromRowId: string; toRowId: string }
 	| { type: 'move-rows';       rowIds: string[]; beforeRowId: string | null }
 	| { type: 'hide-row';        rowId: string }
 	| { type: 'show-row-group';  rowIds: string[] }
-	| { type: 'insert-col';      afterColId: string | null }
+	| { type: 'insert-col';      afterColId: string | null; count?: number }
 	| { type: 'delete-col';      colId: string }
 	| { type: 'move-col';        fromColId: string; toColId: string }
 	| { type: 'move-cols';       colIds: string[]; beforeColId: string | null }
@@ -226,12 +234,16 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 		// ── Row operations ────────────────────────────────────────────────────
 		case 'insert-row': {
 			const existing = new Set(model.rows.map(r => r.id));
-			const newRow: RowDefV2 = { id: genId('r', existing), cells: {} };
+			const added: RowDefV2[] = [];
+			for (let i = insertCount(op.count); i > 0; i--) {
+				const row: RowDefV2 = { id: genId('r', existing), cells: {} };
+				added.push(row);
+			}
 			const idx = op.afterRowId === null
 				? 0
 				: model.rows.findIndex(r => r.id === op.afterRowId) + 1;
 			const finalIdx = Math.max(0, idx);
-			model.rows.splice(finalIdx, 0, newRow);
+			model.rows.splice(finalIdx, 0, ...added);
 			// A new row picks up whatever explicit PER-CELL align override the
 			// row directly above it has, column by column — not bg/color/etc
 			// (only alignment was asked for), and not a column-wide default
@@ -244,7 +256,8 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 			if (prevRow) {
 				for (const col of model.columns) {
 					const prevRule = model.styles.find(s => s.target === `${prevRow.id}.${col.id}`);
-					if (prevRule?.align) model.styles.push({ target: `${newRow.id}.${col.id}`, align: prevRule.align });
+					if (!prevRule?.align) continue;
+					for (const row of added) model.styles.push({ target: `${row.id}.${col.id}`, align: prevRule.align });
 				}
 			}
 			break;
@@ -300,11 +313,15 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 		// ── Column operations ─────────────────────────────────────────────────
 		case 'insert-col': {
 			const existing = new Set(model.columns.map(c => c.id));
-			const newCol: ColumnDefV2 = { id: genId('c', existing), name: '' };
+			const added: ColumnDefV2[] = [];
+			for (let i = insertCount(op.count); i > 0; i--) {
+				const col: ColumnDefV2 = { id: genId('c', existing), name: '' };
+				added.push(col);
+			}
 			const idx = op.afterColId === null
 				? 0
 				: model.columns.findIndex(c => c.id === op.afterColId) + 1;
-			model.columns.splice(Math.max(0, idx), 0, newCol);
+			model.columns.splice(Math.max(0, idx), 0, ...added);
 			break;
 		}
 		case 'delete-col': {

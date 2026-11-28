@@ -2,10 +2,10 @@
 export const en = {
 	// Cell operations
 	unmergeCells:    'Unmerge cells',
-	insertRowAbove:  'Insert row above',
-	insertRowBelow:  'Insert row below',
-	insertColBefore: 'Insert column before',
-	insertColAfter:  'Insert column after',
+	insertRowAbove:  'Insert {n} row(s) above',
+	insertRowBelow:  'Insert {n} row(s) below',
+	insertColBefore: 'Insert {n} column(s) before',
+	insertColAfter:  'Insert {n} column(s) after',
 	mergeCells:      'Merge cells',
 	splitCellRow:    'Split into 2 rows',
 	splitCellCol:    'Split into 2 columns',
