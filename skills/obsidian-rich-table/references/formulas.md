@@ -38,6 +38,7 @@ evaluates to an error string instead of throwing:
 | `#CIRCULAR!` | Formula references its own cell, directly or through a chain |
 | `#DIV/0!` | Division by zero |
 | `#VALUE!` | Non-numeric operand where arithmetic expected a number, or a syntax error |
+| `#NUM!` | The result is too large to write (1e21 or more in size) |
 
 ```yaml
 rows:

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseTable } from '../src/parser';
 import { serializeTable } from '../src/serializer';
 import { applyStructuralOpV2 } from '../src/operations';
-import { parseFormula, evaluateFormula, recomputeFormulas } from '../src/formula';
+import { parseFormula, evaluateFormula, recomputeFormulas, formatNumber } from '../src/formula';
 import type { TableModelV2 } from '../src/model';
 
 describe('formulas YAML field', () => {
@@ -404,5 +404,45 @@ rows:
 `);
 		expect(model.rows[0]?.formulas).toEqual({ c_a: '=1+1' });
 		expect(model.rows[0]?.cells['c_a']).toBe('2');
+	});
+});
+
+describe('the text a formula result is cached as', () => {
+	it.each([
+		[2.345, '2.35'],
+		[-0.005, '0'],
+		[1.005, '1'],
+		[2.5, '2.5'],
+		[0.1 + 0.2, '0.3'],
+		[0.005, '0.01'],
+		[-2.675, '-2.67'],
+		[0.004, '0'],
+		// x * 100 is 0.49999999999999994; adding 0.5 in double rounds it up to 1, the exact value does not.
+		[0.004999999999999999, '0'],
+		[-0, '0'],
+		[123456789.125, '123456789.13'],
+		[-1e19, '-10000000000000000000'],
+		[1e19, '10000000000000000000'],
+	])('writes %s as %s', (x, text) => {
+		expect(formatNumber(x)).toBe(text);
+	});
+
+	it.each([1e22, -1e22, 1e300, Infinity, -Infinity])('writes %s as #NUM!, never as exponent notation', x => {
+		expect(formatNumber(x)).toBe('#NUM!');
+	});
+
+	it('writes a result too large to write as #NUM! in the cell', () => {
+		const m = parseTable(`---
+version: 2
+columns:
+  - { id: c_a, name: A }
+  - { id: c_b, name: B }
+rows:
+  - id: r_1
+    cells: { c_a: "1e22" }
+    formulas: { c_b: "=r_1.c_a*1" }
+---
+`);
+		expect(evaluateFormula(m, 'r_1', 'c_b')).toBe('#NUM!');
 	});
 });

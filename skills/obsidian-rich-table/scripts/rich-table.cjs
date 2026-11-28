@@ -7642,8 +7642,12 @@ function evaluateAst(model, ast, visiting, memo) {
     }
   }
 }
-function formatNumber(n) {
-  return String(Math.round(n * 100) / 100);
+function formatNumber(x) {
+  const v = x * 100;
+  if (!Number.isFinite(v)) return "#NUM!";
+  const f = Math.floor(v);
+  const y = (v - f >= 0.5 ? f + 1 : f) / 100;
+  return Math.abs(y) >= 1e21 ? "#NUM!" : String(y);
 }
 function evaluateFormula(model, rowId, colId) {
   const row = model.rows.find((r) => r.id === rowId);

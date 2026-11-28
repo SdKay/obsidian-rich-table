@@ -1,7 +1,7 @@
 import { App, Component, MarkdownRenderer, Menu, setIcon } from 'obsidian';
 import { t, sortActiveLabel, typeLabel, hiddenColsLabel } from './i18n';
 import type { ColumnDefV2, TableModelV2 } from './model';
-import type { FormulaErrorCode } from './formula';
+import { FORMULA_ERROR_CODES } from './formula';
 import type { ChoiceRegistry } from './choiceRegistry';
 import type { CellChangeHandler, EditNavigateHandler } from './renderTypes';
 import type { ColumnKinds } from './columnKind';
@@ -610,7 +610,6 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 		return;
 	}
 
-	const FORMULA_ERROR_CODES: readonly FormulaErrorCode[] = ['#REF!', '#CIRCULAR!', '#DIV/0!', '#VALUE!'];
 	const rowForFormula = model.rows[rowIdx - 1]; // rowIdx is 1-based for data rows
 	const isFormulaError = !!rowForFormula?.formulas?.[col.id]
 		&& (FORMULA_ERROR_CODES as readonly string[]).includes(trimmed);

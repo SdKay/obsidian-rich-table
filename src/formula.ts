@@ -3,7 +3,8 @@ import type { RowDefV2, TableModelV2 } from './model';
 export type FormulaFunc = 'SUM' | 'AVG' | 'MIN' | 'MAX' | 'COUNT';
 const FUNC_NAMES: ReadonlySet<string> = new Set(['SUM', 'AVG', 'MIN', 'MAX', 'COUNT']);
 
-export type FormulaErrorCode = '#REF!' | '#CIRCULAR!' | '#DIV/0!' | '#VALUE!';
+export const FORMULA_ERROR_CODES = ['#REF!', '#CIRCULAR!', '#DIV/0!', '#VALUE!', '#NUM!'] as const;
+export type FormulaErrorCode = typeof FORMULA_ERROR_CODES[number];
 
 export type AstNode =
 	| { kind: 'num'; value: number }
@@ -288,14 +289,19 @@ function evaluateAst(
 	}
 }
 
-/** Round to at most 2 decimal places, stripping trailing zeros — same
- *  convention as renderAggregate.ts's formatAggNumber. */
-function formatNumber(n: number): string {
-	return String(Math.round(n * 100) / 100);
+/** The text a number is cached as: rounded to 2 decimals, halves up, judged on the exact product so no step adds a
+ *  rounding of its own; `#NUM!` where the result cannot be written. */
+export function formatNumber(x: number): string {
+	const v = x * 100;
+	if (!Number.isFinite(v)) return '#NUM!';
+	// For a double the distance to its floor is exact, so a half is detected without any rounding.
+	const f = Math.floor(v);
+	const y = (v - f >= 0.5 ? f + 1 : f) / 100;
+	return Math.abs(y) >= 1e21 ? '#NUM!' : String(y);
 }
 
 /** Evaluates one formula cell's current value: a formatted number string, or
- *  one of the four error codes. Returns '' if the cell has no formula. Each
+ *  one of the error codes. Returns '' if the cell has no formula. Each
  *  call starts a fresh visiting-set/memo pair — see recomputeFormulas for the
  *  table-wide entry point that actually gets called from the app. */
 export function evaluateFormula(model: TableModelV2, rowId: string, colId: string): string {
