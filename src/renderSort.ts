@@ -1,58 +1,55 @@
 import type { ColumnDefV2, RowDefV2, TableModelV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
+import { compareSortNumbers, compareText, dateKey, parseCellDate, parseSortNumber, trimBlank } from './cellValue';
 
 /** True if any merge spans more than one row — sorting would scatter its rows apart. */
 export function hasRowSpanningMerge(model: TableModelV2): boolean {
 	return model.merges.some(m => m.anchor.split('.')[0] !== m.end.split('.')[0]);
 }
 
-/** Parses the "YYYY-MM-DD" value stored for a `date`-type cell (same parsing as
- *  renderDateCell) into a timestamp; NaN for empty/unparseable values. */
-function parseDateCellValue(v: string): number {
-	if (!v.trim()) return NaN;
-	const [y, m, d] = v.split('-').map(Number);
-	if (y === undefined || m === undefined || d === undefined) return NaN;
-	return new Date(y, m - 1, d).getTime();
-}
-
-/** Default comparator for untyped/text/number cell values — shared fallback below. */
-function compareGenericCellValue(av: string, bv: string): number {
-	// Number(), not parseFloat() — parseFloat truncates at the first non-numeric
-	// character ("1.8/3.3" → 1.8), silently mis-sorting values like ratios or
-	// ranges as if they were clean numbers. Number() requires the whole
-	// trimmed string to be numeric, so those correctly fall through to text sort.
-	const an = Number(av.trim()), bn = Number(bv.trim());
-	const bothNumeric = av.trim() !== '' && bv.trim() !== '' && Number.isFinite(an) && Number.isFinite(bn);
-	return bothNumeric ? an - bn : av.localeCompare(bv, undefined, { numeric: true, sensitivity: 'base' });
-}
+/**
+ * What a sort compares: a group each value belongs to, and the order inside the group. The groups always come in
+ * their own order; only the order inside a group follows the direction, so blanks stay last when sorting downwards.
+ */
+type Comparator = (av: string, bv: string, dir: 1 | -1, registry: ChoiceRegistry, typeId: string) => number;
 
 /**
- * Per-column-type comparators for sort. `date` compares as actual dates (a plain
- * string/numeric compare breaks the moment a value isn't zero-padded, e.g.
- * "2026-7-5"). Every other registered choice type (task-status, priority, ...,
- * and any custom type) compares by the type's own defined option ORDER, not
- * alphabetically — e.g. task-status naturally orders todo → pending →
- * in-progress → done → cancel, which alphabetical order would scramble.
- * Falls through to compareGenericCellValue() for untyped/unknown-type columns.
+ * A column with no type of its own: numbers by value, then other text, then blanks. The order does not depend on the
+ * host's locale, so every platform gives the same one.
  */
-const TYPE_COMPARATORS: Record<string, (av: string, bv: string, registry: ChoiceRegistry, typeId: string) => number> = {
-	date: (av, bv) => {
-		const at = parseDateCellValue(av), bt = parseDateCellValue(bv);
-		const aValid = !Number.isNaN(at), bValid = !Number.isNaN(bt);
-		return aValid && bValid ? at - bt : aValid ? -1 : bValid ? 1 : 0; // empty dates sort last
+const compareGenericCellValue: Comparator = (av, bv, dir) => {
+	const an = parseSortNumber(av), bn = parseSortNumber(bv);
+	if (an && bn) return dir * compareSortNumbers(an, bn);
+	if (an || bn) return an ? -1 : 1;
+	const aBlank = trimBlank(av) === '', bBlank = trimBlank(bv) === '';
+	if (aBlank || bBlank) return aBlank === bBlank ? 0 : aBlank ? 1 : -1;
+	return dir * compareText(av, bv);
+};
+
+/**
+ * Per-column-type comparators for sort. `date` compares as actual dates (a plain string/numeric compare breaks the
+ * moment a value isn't zero-padded, e.g. "2026-7-5"); a value that is no date counts as none and stays last. Every
+ * other registered choice type (task-status, priority, ..., and any custom type) compares by the type's own defined
+ * option ORDER, not alphabetically — e.g. task-status naturally orders todo → pending → in-progress → done → cancel,
+ * which alphabetical order would scramble. Falls through to compareGenericCellValue() for untyped/unknown-type columns.
+ */
+const TYPE_COMPARATORS: Record<string, Comparator> = {
+	date: (av, bv, dir) => {
+		const a = parseCellDate(av), b = parseCellDate(bv);
+		return a && b ? dir * (dateKey(a) - dateKey(b)) : a ? -1 : b ? 1 : 0;
 	},
 };
 
-function compareChoiceCellValue(av: string, bv: string, registry: ChoiceRegistry, typeId: string): number {
+const compareChoiceCellValue: Comparator = (av, bv, dir, registry, typeId) => {
 	const options = registry.get(typeId)?.options;
-	if (!options) return compareGenericCellValue(av, bv);
+	if (!options) return compareGenericCellValue(av, bv, dir, registry, typeId);
 	const ai = options.findIndex(o => o.value === av.trim());
 	const bi = options.findIndex(o => o.value === bv.trim());
 	if (ai < 0 && bi < 0) return 0;
 	if (ai < 0) return 1;  // value not in the option list sorts last
 	if (bi < 0) return -1;
-	return ai - bi;
-}
+	return dir * (ai - bi);
+};
 
 /**
  * Sorts a COPY of `rows` by the given column, picking a type-aware comparator
@@ -64,16 +61,10 @@ export function sortRowsByColumn(
 	rows: RowDefV2[], columns: ColumnDefV2[], sortColId: string, dir: 'asc' | 'desc', registry: ChoiceRegistry,
 ): RowDefV2[] {
 	const typeId = columns.find(c => c.id === sortColId)?.type;
-	const compare = typeId
-		? (TYPE_COMPARATORS[typeId] ?? ((av, bv) => compareChoiceCellValue(av, bv, registry, typeId)))
-		: compareGenericCellValue;
+	const compare: Comparator = typeId ? (TYPE_COMPARATORS[typeId] ?? compareChoiceCellValue) : compareGenericCellValue;
+	const sign = dir === 'asc' ? 1 : -1;
 	const sorted = [...rows];
-	sorted.sort((a, b) => {
-		const av = a.cells[sortColId] ?? '';
-		const bv = b.cells[sortColId] ?? '';
-		const cmp = compare(av, bv, registry, typeId ?? '');
-		return dir === 'asc' ? cmp : -cmp;
-	});
+	sorted.sort((a, b) => compare(a.cells[sortColId] ?? '', b.cells[sortColId] ?? '', sign, registry, typeId ?? ''));
 	return sorted;
 }
 

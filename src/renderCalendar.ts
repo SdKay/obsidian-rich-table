@@ -2,6 +2,7 @@ import { Menu, setIcon } from 'obsidian';
 import { t, calendarMoreEventsLabel } from './i18n';
 import type { TableModelV2, ColumnDefV2, ViewDefV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
+import { parseCellDate } from './cellValue';
 import type { TableEdits } from './tableEdits';
 import { isRowFiltered, resolveCellValue } from './renderGridHelpers';
 import { showMenuPinned } from './renderHoverPin';
@@ -58,21 +59,10 @@ interface ParsedDate {
 	day: number;
 }
 
-/**
- * Strict local-date parse of a `type: date` cell's stored "YYYY-MM-DD" value.
- * Deliberately stricter than renderDateCell's own display-only parser (which
- * happily lets `new Date(y, m-1, d)` silently roll an invalid day into the
- * next month) — here the parse result decides which day an event is placed
- * on and whether a drag-drop rewrite should fire, so a malformed value must
- * come back as "no date" (→ Unscheduled), not a wrong day.
- */
+/** The day a `type: date` cell holds, as the one rule for what a date is (`cellValue.ts`) reads it; a malformed value is "no date" (→ Unscheduled), not a wrong day. */
 function parseDateCell(value: string): ParsedDate | undefined {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-	if (!match) return undefined;
-	const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
-	const date = new Date(year, month - 1, day);
-	if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return undefined;
-	return { year, month: month - 1, day };
+	const day = parseCellDate(value);
+	return day ? { year: day.year, month: day.month - 1, day: day.day } : undefined;
 }
 
 function formatDateCell(year: number, month: number, day: number): string {

@@ -69,4 +69,4 @@ c_000000: '$\sqrt{2} \approx 1.414$'
 | `rating`      | `1` ★ · `2` ★★ · `3` ★★★ · `4` ★★★★ · `5` ★★★★★ |
 | `effort`      | `xs` · `s` · `m` · `l` · `xl` |
 | `approval`    | `approved` · `pending` · `rejected` |
-| `date`        | ISO date string `YYYY-MM-DD` |
+| `date`        | ISO date string `YYYY-MM-DD`. Write it with the zeros; a value like `2026-8-5` is read as the same day, and one that is not a real date (`hello`, `2026-02-30`) shows as no date and is left as written |

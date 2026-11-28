@@ -42,6 +42,14 @@ in the column selector strip has two sort modes:
   the popup menu, specifically so it's never silently forgotten — click it to
   clear.
 
+The order is the same on every platform. A column of a choice type goes by the
+order its options are defined in. A `date` column goes by date, and a value that
+is no date comes last. Any other column puts numbers first (by value; `1e3`,
+`0x10` and `Infinity` are text), then text, then blanks; text ignores case and
+reads a run of digits as a number (`Task 2` before `Task 10`), otherwise by code
+point, not by any language's alphabet. Descending reverses the order inside each
+of those groups, not the groups, so blanks stay last.
+
 Both modes are omitted/disabled while any `merges` entry spans more than one
 row (filter stays on its own funnel icon in the header — unaffected by any of
 this).

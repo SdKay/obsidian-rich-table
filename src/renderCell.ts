@@ -2,6 +2,7 @@ import { App, Component, MarkdownRenderer, Menu, setIcon } from 'obsidian';
 import { t, sortActiveLabel, typeLabel, hiddenColsLabel } from './i18n';
 import type { ColumnDefV2, TableModelV2 } from './model';
 import { FORMULA_ERROR_CODES } from './formula';
+import { parseCellDate } from './cellValue';
 import type { ChoiceRegistry } from './choiceRegistry';
 import type { CellChangeHandler, EditNavigateHandler } from './renderTypes';
 import type { ColumnKinds } from './columnKind';
@@ -529,9 +530,10 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 		return;
 	}
 
-	if (col.type) {
-		const choiceType = registry.get(col.type);
-		const option = choiceType ? registry.getOption(col.type, trimmed) : undefined;
+	// A type this build does not know is shown as the text it holds, as a reader that has never heard of it would.
+	const choiceType = col.type ? registry.get(col.type) : undefined;
+	if (col.type && choiceType) {
+		const option = registry.getOption(col.type, trimmed);
 
 		const pill = el.createSpan({ cls: 'bt-choice' });
 		pill.dataset.choiceType = col.type;
@@ -783,14 +785,11 @@ function renderDateCell(
 	getSingleClickEdit?: () => boolean,
 	onEditNavigate?: EditNavigateHandler,
 ): void {
-	if (value) {
-		try {
-			const [y, m, d] = value.split('-').map(Number);
-			const date = new Date(y ?? 0, (m ?? 1) - 1, d ?? 1);
-			el.createSpan({ text: date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) });
-		} catch {
-			el.createSpan({ text: value });
-		}
+	const day = parseCellDate(value);
+	if (day) {
+		const date = new Date(day.year, day.month - 1, day.day);
+		date.setFullYear(day.year);
+		el.createSpan({ text: date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) });
 	} else {
 		el.createSpan({ cls: 'bt-date-empty', text: '—' });
 	}
