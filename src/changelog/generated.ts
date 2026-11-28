@@ -9,6 +9,12 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+	{ version: "1.7.5", date: "2026-11-28", changes: [
+		"feat: insert several rows or columns at once",
+		"fix: read dates and sort text the same way everywhere",
+		"fix: show a formula result that is too large as #NUM!",
+		"test: make the tasks table tests independent of today's date",
+	] },
 	{ version: "1.7.4", date: "2026-11-26", changes: [
 		"ci: add a workflow that runs the whole suite on demand",
 		"feat: let another plugin ask Rich Table for a block as static HTML",
