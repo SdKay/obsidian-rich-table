@@ -32,6 +32,11 @@ const pick = (page: import('@playwright/test').Page, title: string) =>
 const texts = (page: import('@playwright/test').Page, col: number) =>
 	page.locator(`td.bt-td[data-col="${col}"]`).allInnerTexts().then(a => a.map(s => s.trim()));
 
+// Urgency, which orders tasks that the query does not order, counts the days to a due date from today.
+test.beforeEach(async ({ page }) => {
+	await page.clock.setFixedTime(new Date(2026, 10, 10, 12));
+});
+
 test.describe('a tasks table', () => {
 	test('shows one row per task the query finds, in the order the query gives', async ({ page, renderBlock }) => {
 		await renderBlock(block('not done\nsort by due'), { tasksFrom: NOTES });
