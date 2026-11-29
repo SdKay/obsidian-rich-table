@@ -127,3 +127,22 @@ describe('workbook round-trip (serializeWorkbook → parseWorkbook)', () => {
 		expect(sheetBAfter).toEqual(sheetBBefore);
 	});
 });
+
+describe('the version a workbook is written with', () => {
+	const versionLine = (text: string) => text.match(/^version: .*$/m)?.[0];
+
+	it('is 2, as for a single table: a workbook is told apart by its sheets', () => {
+		expect(versionLine(serializeWorkbook(baseWorkbook()))).toBe('version: 2');
+	});
+
+	it('reads back as a workbook all the same', () => {
+		expect(parseSource(serializeWorkbook(baseWorkbook())).version).toBe(3);
+	});
+
+	it.each(['version: 3\n', 'version: 2\n', ''])('reads a block written with %j as a workbook, and writes it back as 2', head => {
+		const sheets = 'sheets:\n  - id: s_a\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: x } }\n  - id: s_b\n    columns:\n      - { id: c_a, name: B }\n    rows:\n      - { id: r_a, cells: { c_a: y } }\n';
+		const wb = parseWorkbook(`${head}${sheets}`);
+		expect(wb.sheets.map(s => s.id)).toEqual(['s_a', 's_b']);
+		expect(versionLine(serializeWorkbook(wb))).toBe('version: 2');
+	});
+});

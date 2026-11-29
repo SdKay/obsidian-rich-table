@@ -131,3 +131,24 @@ describe('whitespace, the byte-order mark and an empty sheets list', () => {
 		expect(readBlock(`version: 3\nsheets:\n  - { id: s_a, ${'columns: [], rows: []'} }\n`)).toEqual({ kind: 'table', version: 3 });
 	});
 });
+
+describe('version 3, which an earlier build wrote for a workbook, is read as 2', () => {
+	const ROWS = 'columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: { c_a: "1" } }\n';
+	const BOOK = 'sheets:\n  - id: s_a\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: "1" } }\n';
+
+	it('reads a workbook that says 3, and one that says 2, to the same sheets', () => {
+		const three = parseSource(`version: 3\n${BOOK}`), two = parseSource(`version: 2\n${BOOK}`);
+		expect(three.version).toBe(3);
+		expect(three).toEqual(two);
+	});
+
+	it('reads a single table that says 3 as a single table', () => {
+		expect(readBlock(`version: 3\n${ROWS}`).kind).toBe('table');
+		expect(columnsOf(`version: 3\n${ROWS}`)).toBe(1);
+	});
+
+	it('still refuses a version above 3, and what is not a table at 3', () => {
+		expect(readBlock('version: 4\n')).toEqual({ kind: 'too-new', version: 4 });
+		expect(readBlock('version: 3\njust: words\n').kind).toBe('unreadable');
+	});
+});

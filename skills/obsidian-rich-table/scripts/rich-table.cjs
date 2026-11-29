@@ -9358,7 +9358,7 @@ function serializeTable(model) {
   return ["---", stringifyYaml(obj).trimEnd(), "---", ""].join("\n");
 }
 function serializeWorkbook(workbook) {
-  const obj = { version: 3 };
+  const obj = { version: 2 };
   if (workbook.title) obj.title = workbook.title;
   obj.active_sheet = workbook.activeSheetId;
   obj.sheets = workbook.sheets.map(serializeSheet);

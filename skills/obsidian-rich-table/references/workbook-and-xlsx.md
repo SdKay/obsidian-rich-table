@@ -1,9 +1,9 @@
 # Workbooks and .xlsx-backed tables
 
-Multi-sheet blocks (`version: 3`) and tables backed by an external `.xlsx` file.
+Multi-sheet blocks and tables backed by an external `.xlsx` file.
 
-### `sheets` and `active_sheet` (workbook, `version: 3`)
-A workbook holds several tables ("sheets") in one block, shown as tabs in the status bar. Use it only when the user wants multiple tabs; a single table stays `version: 2`.
+### `sheets` and `active_sheet` (workbook)
+A workbook holds several tables ("sheets") in one block, shown as tabs in the status bar. Use it only when the user wants multiple tabs. It is `version: 2` like a single table: what makes a block a workbook is its `sheets`. An older block that says `version: 3` is still read, and is written back as 2.
 
 | Field | Where | Description |
 | ----- | ----- | ----------- |
@@ -17,7 +17,7 @@ A workbook holds several tables ("sheets") in one block, shown as tabs in the st
 
 ```yaml
 ---
-version: 3
+version: 2
 active_sheet: s_000000
 sheets:
   - id: s_000000

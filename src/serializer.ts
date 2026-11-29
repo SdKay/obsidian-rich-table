@@ -28,7 +28,9 @@ export function serializeTable(model: TableModelV2): string {
  * output for the same data regardless of what else is in the array.
  */
 export function serializeWorkbook(workbook: WorkbookV3): string {
-	const obj: Record<string, unknown> = { version: 3 };
+	// Written as 2, like a single table: a workbook is told apart by its `sheets`, not by a number. A block that says 3
+	// is still read, and is written back as 2.
+	const obj: Record<string, unknown> = { version: 2 };
 	if (workbook.title) obj.title = workbook.title;
 	obj.active_sheet = workbook.activeSheetId;
 	obj.sheets = workbook.sheets.map(serializeSheet);

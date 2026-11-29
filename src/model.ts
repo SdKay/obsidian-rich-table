@@ -226,7 +226,8 @@ export interface SheetDefV2 extends TableModelV2 {
 }
 
 /**
- * Multi-sheet workbook container — the v3 format. A table only ever becomes
+ * Multi-sheet workbook container. Its `version: 3` is only the tag that tells it from a single table in memory; on
+ * disk a workbook is version 2 like any table, told apart by `sheets`. A table only ever becomes
  * this shape once the user explicitly adds a second sheet (see
  * `workbookOperations.ts`'s `create-sheet`); opening/parsing an existing v2
  * table never auto-converts it, and deleting back down to zero sheets

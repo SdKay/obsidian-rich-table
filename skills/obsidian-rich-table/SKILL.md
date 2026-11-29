@@ -73,7 +73,7 @@ footer: "Updated weekly · click any cell to edit"
 ## YAML fields
 
 ### `version` (number, required)
-`2` for a single table. `3` for a multi-sheet workbook (see [workbook-and-xlsx.md](references/workbook-and-xlsx.md)). Never write any other value.
+`2`, for a single table and for a multi-sheet workbook alike (see [workbook-and-xlsx.md](references/workbook-and-xlsx.md)). An older block may say `3`; it is read as before. Never write any other value.
 
 ### `title` (string, optional)
 Displayed above the table. Supports inline Markdown.
@@ -195,7 +195,7 @@ These fields are all optional and documented in separate files. When the user's 
 | -------- | --------- |
 | `formulas` (computed cells, `=SUM(...)`, error values) | [references/formulas.md](references/formulas.md) |
 | `theme`, `locked`, `collapsed`, `header`, `sort`, `aggregate`, `freezeRows`/`freezeCols`, `viewWidth`/`viewHeight`, `wrap`, `zoom`, `statusBarMode`, `statusBarScrollWidth`, `views`/`activeViewId` | [references/view-and-display.md](references/view-and-display.md) |
-| `sheets`/`active_sheet` (multi-sheet, `version: 3`), `xlsxSource` | [references/workbook-and-xlsx.md](references/workbook-and-xlsx.md) |
+| `sheets`/`active_sheet` (multi-sheet), `xlsxSource` | [references/workbook-and-xlsx.md](references/workbook-and-xlsx.md) |
 | `tasks` (rows are the tasks a Tasks-plugin query finds), `columns[].field` | [references/tasks.md](references/tasks.md) |
 | `styles[].target` grammar and cascade | [references/styles.md](references/styles.md) |
 | What a cell may contain (Markdown, math, nested tables), built-in column `type` values | [references/cell-content.md](references/cell-content.md) |

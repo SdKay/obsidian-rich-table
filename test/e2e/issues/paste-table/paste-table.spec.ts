@@ -55,7 +55,7 @@ test('a new sheet offers it too, and fills just that sheet', async ({ page, cont
 	const b = await renderBlock(tableSource({ widths: [60], rows: [{ 0: 'stays' }] }));
 	// The plugin's own way to a second sheet: the toolbar button, which makes an empty one.
 	await page.locator('.bt-ctrl-btn[aria-label="New sheet"]').click();
-	await expect.poll(() => note(page)).toContain('version: 3');
+	await expect.poll(async () => ((await note(page)).match(/- id: s_/g) ?? []).length).toBe(2);
 	await b.reprocess();
 	await expect(paste(page)).toBeVisible();
 	await putOnClipboard(page, HTML, TEXT);
