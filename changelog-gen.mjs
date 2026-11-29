@@ -11,6 +11,9 @@ export const FORK_COMMIT = 'ea0c440';
 
 const VERSION_TAG = /^\d+\.\d+\.\d+$/;
 
+// A commit whose title starts with `internal:` is for the repository, not for a user, and stays out of the changelog.
+const INTERNAL = /^internal:/;
+
 /**
  * The changelog entries, newest first. A tag only decides WHERE a release's
  * range ends; the release being prepared is described by `pendingVersion`
@@ -36,7 +39,7 @@ export function buildEntries({ read = git, pendingVersion, pendingDate, warn = (
 
 	const titles = (range, version) => read(['log', '--format=%s', range])
 		.split('\n').map(s => s.trim())
-		.filter(s => s && s !== `chore: release ${version}`);
+		.filter(s => s && s !== `chore: release ${version}` && !INTERNAL.test(s));
 
 	const entries = tags.map((tag, i) => ({
 		version: tag,

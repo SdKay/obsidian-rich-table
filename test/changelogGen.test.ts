@@ -51,6 +51,21 @@ describe('buildEntries', () => {
 		expect(renderGenerated(after)).toBe(renderGenerated(before));
 	});
 
+	it('leaves out commits marked internal, in a released version and in the pending one', () => {
+		const released = { '1.0.0': ['feat: a', 'internal: test: pin a', 'chore: release 1.0.0'], '1.1.0': ['fix: b', 'chore: release 1.1.0'] };
+		const e: Entry[] = buildEntries({
+			read: fakeGit(tags, released, dates, ['fix: c', 'internal: docs: note c', 'chore: release 1.2.0'], '2026-03-01'),
+			pendingVersion: '1.2.0',
+		});
+		expect(e.find(x => x.version === '1.0.0')!.changes).toEqual(['feat: a']);
+		expect(e.find(x => x.version === '1.2.0')!.changes).toEqual(['fix: c']);
+	});
+
+	it('keeps a title that only mentions internal', () => {
+		const e: Entry[] = buildEntries({ read: fakeGit(tags, titles, dates, ['fix: an internal error', 'feat: internal: not a marker']), pendingVersion: '1.2.0' });
+		expect(e.find(x => x.version === '1.2.0')!.changes).toEqual(['fix: an internal error', 'feat: internal: not a marker']);
+	});
+
 	it('does not duplicate a pending version that is already a tag', () => {
 		const e: Entry[] = buildEntries({ read: fakeGit(tags, titles, dates, ['x']), pendingVersion: '1.1.0' });
 		expect(e.filter(x => x.version === '1.1.0')).toHaveLength(1);

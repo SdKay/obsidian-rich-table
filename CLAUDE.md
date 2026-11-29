@@ -141,6 +141,7 @@ A block is user content in people's notes; breaking it is data loss.
 ## Commits
 
 - Messages are high level: what changed and why, not mechanisms or the debugging path. Subject uses `type: summary` (`feat`, `fix`, `refactor`, `build`, `chore`, `docs`, `test`).
+- A commit that is of no interest to a user (a comment, a test, tooling) starts its title with `internal:` and is left out of the changelog; the type follows it, as in `internal: test: …`.
 - Reference issues in the body: `Fixes #n` only when the commit fully resolves it, otherwise `Refs #n`.
 - A feature developed in steps is squashed into one complete, working commit before it is considered done; later fixes are separate commits.
 - No `Co-Authored-By` trailer.
