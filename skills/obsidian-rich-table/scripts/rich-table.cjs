@@ -8403,6 +8403,14 @@ function applyStructuralOpV2(model, op) {
           else row.cells[col.id] = value;
         }
       }
+      for (const rel of op.merges ?? []) {
+        if (rel.r1 < 1) continue;
+        const anchorRow = model.rows[rel.r1 - 1], endRow = model.rows[rel.r2 - 1];
+        const anchorCol = model.columns[colStart + rel.c1], endCol = model.columns[colStart + rel.c2];
+        if (!anchorRow || !endRow || !anchorCol || !endCol) continue;
+        clearMergesOverlapping(model, rel.r1 - 1, rel.r2 - 1, colStart + rel.c1, colStart + rel.c2);
+        model.merges.push({ anchor: `${anchorRow.id}.${anchorCol.id}`, end: `${endRow.id}.${endCol.id}` });
+      }
       break;
     }
   }

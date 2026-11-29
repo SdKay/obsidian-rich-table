@@ -62,11 +62,9 @@ export function renderKeyboard(ctx: RenderKeyboardContext): void {
 		if (!anchorColId) return;
 		// A selection anchored on the header row has no "data row" to paste
 		// into — the same table-format-conversion op a header cell's own
-		// edit-mode paste already uses (renderCell.ts's onPasteGridHeader),
-		// values-only: a merge landing in the row that BECOMES the header has
-		// no well-defined shape once that row stops being a data row at all.
+		// edit-mode paste already uses (renderCell.ts's onPasteGridHeader).
 		if (r1 === 0) {
-			edits.run({ type: 'paste-values-with-header', anchorColId, values });
+			edits.run({ type: 'paste-values-with-header', anchorColId, values, merges: parsed?.merges });
 			return;
 		}
 		const anchorRowId = rowId(model, r1);

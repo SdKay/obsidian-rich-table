@@ -114,9 +114,7 @@ export type StructuralOpV2 =
 	 *  block's own top-left (values[0][0]) — the read-back counterpart to a
 	 *  copied range's own merges (renderClipboard.ts's buildRangeHtml /
 	 *  parseHtmlTableWithMerges). Absent for a plain-text/TSV paste, which has
-	 *  no concept of a merge. Not offered for paste-values-with-header below —
-	 *  a merge landing in the row that BECOMES the header (values[0]) has no
-	 *  well-defined target shape once that row stops being a data row at all. */
+	 *  no concept of a merge. */
 	| { type: 'paste-values';   anchorRowId: string; anchorColId: string; values: string[][]; merges?: { r1: number; c1: number; r2: number; c2: number }[] }
 	/** Pasting onto a HEADER cell instead of a data cell — table-format
 	 *  conversion (paste a whole copied/typed table, header included, and get
@@ -124,8 +122,11 @@ export type StructuralOpV2 =
 	 *  anchorColId (growing columns as needed), values[1..] become data rows
 	 *  starting at the very first row (growing rows as needed) — the header-
 	 *  anchored counterpart to paste-values, which only ever targets data
-	 *  cells and never touches column names. */
-	| { type: 'paste-values-with-header'; anchorColId: string; values: string[][] }
+	 *  cells and never touches column names. merges are relative to values like
+	 *  paste-values'; one that touches the row that becomes the header has no
+	 *  shape once that row stops being a data row, so only those inside the
+	 *  data rows are kept. */
+	| { type: 'paste-values-with-header'; anchorColId: string; values: string[][]; merges?: { r1: number; c1: number; r2: number; c2: number }[] }
 	| { type: 'set-sort';       sort: { colId: string; dir: 'asc' | 'desc' } | null }
 	/** One-time sort: physically commits the given row order to storage — the
 	 *  caller (renderer.ts) computes `rowIds` since it owns the type-aware
@@ -892,6 +893,15 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 					if (value === '') delete row.cells[col.id];
 					else row.cells[col.id] = value;
 				}
+			}
+
+			for (const rel of op.merges ?? []) {
+				if (rel.r1 < 1) continue;
+				const anchorRow = model.rows[rel.r1 - 1], endRow = model.rows[rel.r2 - 1];
+				const anchorCol = model.columns[colStart + rel.c1], endCol = model.columns[colStart + rel.c2];
+				if (!anchorRow || !endRow || !anchorCol || !endCol) continue;
+				clearMergesOverlapping(model, rel.r1 - 1, rel.r2 - 1, colStart + rel.c1, colStart + rel.c2);
+				model.merges.push({ anchor: `${anchorRow.id}.${anchorCol.id}`, end: `${endRow.id}.${endCol.id}` });
 			}
 			break;
 		}

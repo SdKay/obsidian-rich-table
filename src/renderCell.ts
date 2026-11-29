@@ -381,8 +381,8 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 	// table-format conversion, not a header rename — instead of the plain
 	// data-cell paste's "fill starting at this exact row", which has no
 	// concept of renaming a column at all.
-	const onPasteGridHeader = edits.can('paste-values-with-header') ? (values: string[][]) => {
-		run({ type: 'paste-values-with-header', anchorColId: col.id, values });
+	const onPasteGridHeader = edits.can('paste-values-with-header') ? (values: string[][], merges?: { r1: number; c1: number; r2: number; c2: number }[]) => {
+		run({ type: 'paste-values-with-header', anchorColId: col.id, values, merges });
 	} : undefined;
 
 	const renamable = edits.can('set-col-name');
