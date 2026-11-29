@@ -824,8 +824,8 @@ export class TableBlock extends MarkdownRenderChild {
 	}
 
 	/**
-	 * The entries the guide offers, left to right: the ways to begin as another kind of table, then each template, then
-	 * a blank table. Another kind of table is a property of the whole block, so those are given only where the block is
+	 * The entries the guide offers, left to right: the table on the clipboard, the ways to begin as another kind of table,
+	 * then each template, then a blank table. Another kind of table is a property of the whole block, so those are given only where the block is
 	 * empty as a whole, not for a sheet or a table emptied of its columns, which can only be filled in.
 	 */
 	private emptyEntries(insert: {
@@ -837,10 +837,10 @@ export class TableBlock extends MarkdownRenderChild {
 	}): EmptyEntry[] {
 		const host = { ...this.sourceHost, defaultTheme: () => this.defaultTheme() };
 		return [
+			this.pasteEntry(insert.paste),
 			...(insert.sources ? this.sourceKinds.flatMap(k => k.entry ? [k.entry(host)] : []) : []),
 			...BUILTIN_TEMPLATES.map(tpl => this.templateEntry(tpl, insert.template)),
 			this.blankEntry(insert.blank),
-			this.pasteEntry(insert.paste),
 		];
 	}
 

@@ -23,14 +23,14 @@ const note = (page: Page) => page.evaluate(() => {
 	return w.__btVault.files.get(w.__btNote) ?? '';
 });
 
-test('lists the way to import a file first, then each template, then the blank table and the pasted one', async ({ page, renderBlock }) => {
+test('lists the pasted table first, then the way to import a file, then each template, then the blank table', async ({ page, renderBlock }) => {
 	await renderBlock('');
 	const labels = await buttons(page).allTextContents();
 	expect(labels.length).toBeGreaterThanOrEqual(3);
-	// The first button is the import (a file), then come the templates, the blank table and last the table on the clipboard.
-	await expect(buttons(page).first()).toHaveAttribute('data-preview-key', 'xlsx-import');
-	await expect(buttons(page).last()).toHaveAttribute('data-preview-key', 'paste');
-	await expect(buttons(page).nth(labels.length - 2)).toHaveAttribute('data-preview-key', 'blank');
+	// The table on the clipboard comes first, then the import (a file), the templates, and last the blank table.
+	await expect(buttons(page).first()).toHaveAttribute('data-preview-key', 'paste');
+	await expect(buttons(page).nth(1)).toHaveAttribute('data-preview-key', 'xlsx-import');
+	await expect(buttons(page).last()).toHaveAttribute('data-preview-key', 'blank');
 	const keys = await buttons(page).evaluateAll(els => els.map(e => (e as HTMLElement).dataset.previewKey));
 	expect(new Set(keys).size, 'every button has its own preview').toBe(keys.length);
 });
@@ -45,7 +45,7 @@ test('shows the first template until a button is pointed at, then that button\'s
 	await renderBlock('');
 	expect(await activeKind(page), 'the first template to begin with').toBe('content');
 	// The import button's preview is its hint text, which no template's is.
-	await buttons(page).first().hover();
+	await page.locator('.bt-template-btn[data-preview-key="xlsx-import"]').hover();
 	expect(await activeKind(page)).toBe('hint');
 	await page.mouse.move(2, 2);
 	expect(await activeKind(page), 'back to the first template').toBe('content');
@@ -54,7 +54,7 @@ test('shows the first template until a button is pointed at, then that button\'s
 test('clicking a template writes a table into the note', async ({ page, renderBlock }) => {
 	await renderBlock('');
 	expect(await note(page)).not.toContain('columns:');
-	await buttons(page).nth(1).click();
+	await page.locator('.bt-template-btn[data-preview-key="demo"]').click();
 	await expect.poll(() => note(page)).toContain('columns:');
 });
 
