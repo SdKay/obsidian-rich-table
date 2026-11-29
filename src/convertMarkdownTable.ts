@@ -7,7 +7,7 @@
  */
 import type { TableModelV2 } from './model';
 import { genId } from './idGen';
-import { parseMarkdownPipeTable } from './renderClipboard';
+import { parseMarkdownPipeTable, type PastedRange } from './renderClipboard';
 import { serializeTable } from './serializer';
 import { findAsciiTableAtCursor } from './asciiTable';
 
@@ -69,6 +69,23 @@ export function buildTableFromGrid(values: string[][], theme?: string, hasHeader
 		return { id: genId('r', rowIds), cells };
 	});
 	return { version: 2, columns, rows, merges: [], styles: [], ...(hasHeader ? {} : { header: false as const }), ...(theme ? { theme } : {}) };
+}
+
+/**
+ * A table out of what was copied: the first row names the columns, and every column any row reaches is kept, so a
+ * header that is shorter than its rows loses none of them. A merge inside the data rows comes along; one that
+ * touches the row that became the header has no place there and is left out.
+ */
+export function buildTableFromPaste(pasted: PastedRange, theme?: string): TableModelV2 {
+	const width = pasted.values.reduce((max, row) => Math.max(max, row.length), 0);
+	const model = buildTableFromGrid(pasted.values.map(row => Array.from({ length: width }, (_, i) => row[i] ?? '')), theme);
+	for (const m of pasted.merges) {
+		if (m.r1 < 1) continue;
+		const anchorRow = model.rows[m.r1 - 1], endRow = model.rows[m.r2 - 1];
+		const anchorCol = model.columns[m.c1], endCol = model.columns[m.c2];
+		if (anchorRow && endRow && anchorCol && endCol) model.merges.push({ anchor: `${anchorRow.id}.${anchorCol.id}`, end: `${endRow.id}.${endCol.id}` });
+	}
+	return model;
 }
 
 export interface MarkdownTableConversionPlan {

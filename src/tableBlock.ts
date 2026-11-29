@@ -17,6 +17,9 @@ import { registerSelectedCell } from './renderSelectionHandoff';
 import { registerCalendarMonth, clearCalendarMonth } from './renderCalendar';
 import { clearAllLiveEdits } from './renderEditHandoff';
 import { buildBlankTable } from './blankTable';
+import { buildTableFromPaste } from './convertMarkdownTable';
+import { pastedTable, type ClipboardPayload } from './editorPaste';
+import type { PastedRange } from './renderClipboard';
 import type { EmptyEntry } from './emptyEntries';
 import { openGridSizePicker } from './gridSizePicker';
 import { BUILTIN_TEMPLATES } from './templates/index';
@@ -406,6 +409,7 @@ export class TableBlock extends MarkdownRenderChild {
 				await this.renderEmptyBanner(tmp, this.emptyEntries({
 					template: (templateId) => this.insertTemplate(templateId),
 					blank: (rows, cols) => this.insertBlank(rows, cols),
+					paste: (pasted) => this.insertPasted(pasted),
 					sources: true,
 				}), BUILTIN_TEMPLATES[0]?.id ?? 'blank');
 			} else if (active && active.columns.length === 0) {
@@ -421,6 +425,7 @@ export class TableBlock extends MarkdownRenderChild {
 				await this.renderEmptyBanner(tmp, this.emptyEntries({
 					template: (templateId) => this.workbook ? this.insertTemplateIntoActiveSheet(templateId) : this.insertTemplate(templateId),
 					blank: (rows, cols) => this.workbook ? this.insertBlankIntoActiveSheet(rows, cols) : this.insertBlank(rows, cols),
+					paste: (pasted) => this.workbook ? this.insertPastedIntoActiveSheet(pasted) : this.insertPasted(pasted),
 				}), BUILTIN_TEMPLATES[0]?.id ?? 'blank');
 			}
 
@@ -826,6 +831,7 @@ export class TableBlock extends MarkdownRenderChild {
 	private emptyEntries(insert: {
 		template: (templateId: string) => Promise<void>;
 		blank: (rows: number, cols: number) => Promise<void>;
+		paste: (pasted: PastedRange) => Promise<void>;
 		/** Whether the kinds of table a source brings are offered: a whole block can be one, a sheet cannot. */
 		sources?: boolean;
 	}): EmptyEntry[] {
@@ -834,7 +840,36 @@ export class TableBlock extends MarkdownRenderChild {
 			...(insert.sources ? this.sourceKinds.flatMap(k => k.entry ? [k.entry(host)] : []) : []),
 			...BUILTIN_TEMPLATES.map(tpl => this.templateEntry(tpl, insert.template)),
 			this.blankEntry(insert.blank),
+			this.pasteEntry(insert.paste),
 		];
+	}
+
+	/** The entry for the table on the clipboard: one click turns it into this table. */
+	private pasteEntry(insert: (pasted: PastedRange) => Promise<void>): EmptyEntry {
+		return {
+			key: 'paste',
+			label: t('pasteTable'),
+			preview: { hint: t('pasteTableHint') },
+			bind: (ctx) => {
+				ctx.button.addEventListener('click', () => {
+					void (async () => {
+						let payload: ClipboardPayload = { text: '', html: '' };
+						try {
+							for (const item of await activeWindow.navigator.clipboard.read()) {
+								if (item.types.includes('text/html')) payload.html = await (await item.getType('text/html')).text();
+								if (item.types.includes('text/plain')) payload.text = await (await item.getType('text/plain')).text();
+							}
+						} catch {
+							new Notice(t('pasteFailed'));
+							return;
+						}
+						const pasted = pastedTable(payload);
+						if (!pasted) { new Notice(t('pasteTableEmpty')); return; }
+						ctx.insert(() => insert(pasted));
+					})();
+				});
+			},
+		};
 	}
 
 	/** The entry for one built-in template: one click inserts it. */
@@ -1267,6 +1302,10 @@ export class TableBlock extends MarkdownRenderChild {
 		await this.insertBlock(serializeTable(buildBlankTable(rows, cols, this.defaultTheme())));
 	}
 
+	private async insertPasted(pasted: PastedRange): Promise<void> {
+		await this.insertBlock(serializeTable(buildTableFromPaste(pasted, this.defaultTheme())));
+	}
+
 	/** Shared by insertTemplate/insertBlank/insertXlsxSource/detachFromXlsx —
 	 *  all four just splice fresh content (v2 for the first three, v2 or v3
 	 *  for detachFromXlsx) into the code block's current line range
@@ -1287,6 +1326,13 @@ export class TableBlock extends MarkdownRenderChild {
 		const sheet = this.activeModel;
 		if (!sheet || !this.workbook) return;
 		const content: Omit<TableModelV2, 'version'> = { ...parseTable(getTemplateContent(templateId)), wrap: true };
+		await this.handleWorkbookOp({ type: 'set-sheet-content', sheetId: (sheet as SheetDefV2).id, content });
+	}
+
+	private async insertPastedIntoActiveSheet(pasted: PastedRange): Promise<void> {
+		const sheet = this.activeModel;
+		if (!sheet || !this.workbook) return;
+		const content: Omit<TableModelV2, 'version'> = buildTableFromPaste(pasted, this.defaultTheme());
 		await this.handleWorkbookOp({ type: 'set-sheet-content', sheetId: (sheet as SheetDefV2).id, content });
 	}
 

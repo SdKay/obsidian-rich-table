@@ -65,3 +65,11 @@ export function takePlainPaste(): boolean {
 	plainPasteAt = 0;
 	return asked;
 }
+
+/** The table a clipboard holds, as rows and merges, or null when it holds none. Same reading as a paste into a cell. */
+export function pastedTable(payload: ClipboardPayload): PastedRange | null {
+	const parsed = /<table[\s>]/i.test(payload.html) ? parseHtmlTableWithMerges(payload.html) : null;
+	if (parsed) return parsed;
+	const values = parseMarkdownPipeTable(payload.text);
+	return values ? { values, merges: [] } : null;
+}

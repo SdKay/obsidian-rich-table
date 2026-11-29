@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 // The guide shown in an empty block: one button per way to begin, each with a preview that follows the pointer.
 const buttons = (page: Page) => page.locator('.bt-template-btn');
+const blankButton = (page: Page) => page.locator('.bt-template-btn[data-preview-key="blank"]');
 const activePreview = (page: Page) => page.evaluate(() => {
 	const items = [...document.querySelectorAll('.bt-template-preview-item')];
 	const on = items.map((e, i) => (e.classList.contains('is-active') ? i : -1)).filter(i => i >= 0);
@@ -22,13 +23,14 @@ const note = (page: Page) => page.evaluate(() => {
 	return w.__btVault.files.get(w.__btNote) ?? '';
 });
 
-test('lists the way to import a file first, then each template, then the blank table', async ({ page, renderBlock }) => {
+test('lists the way to import a file first, then each template, then the blank table and the pasted one', async ({ page, renderBlock }) => {
 	await renderBlock('');
 	const labels = await buttons(page).allTextContents();
 	expect(labels.length).toBeGreaterThanOrEqual(3);
-	// The first button is the import (a file), the last is the blank table.
+	// The first button is the import (a file), then come the templates, the blank table and last the table on the clipboard.
 	await expect(buttons(page).first()).toHaveAttribute('data-preview-key', 'xlsx-import');
-	await expect(buttons(page).last()).toHaveAttribute('data-preview-key', 'blank');
+	await expect(buttons(page).last()).toHaveAttribute('data-preview-key', 'paste');
+	await expect(buttons(page).nth(labels.length - 2)).toHaveAttribute('data-preview-key', 'blank');
 	const keys = await buttons(page).evaluateAll(els => els.map(e => (e as HTMLElement).dataset.previewKey));
 	expect(new Set(keys).size, 'every button has its own preview').toBe(keys.length);
 });
@@ -102,12 +104,12 @@ test('pointing at a button shows the preview that is its own: the hint, a table 
 		kinds[keys[i]!] = await activeKind(page);
 	}
 	// The entries that begin another kind of table have no table to show yet, only a hint; a template shows its own.
-	for (const [k, v] of Object.entries(kinds)) expect(v, k).toBe(k === 'xlsx-import' || k === 'tasks' ? 'hint' : 'content');
+	for (const [k, v] of Object.entries(kinds)) expect(v, k).toBe(k === 'xlsx-import' || k === 'tasks' || k === 'paste' ? 'hint' : 'content');
 });
 
 test('pointing at the blank table opens the size picker, and its preview holds while the pointer moves into the picker', async ({ page, renderBlock }) => {
 	await renderBlock('');
-	await buttons(page).last().hover();
+	await blankButton(page).hover();
 	await expect(page.locator('.bt-grid-picker')).toBeVisible();
 	expect(await activeKind(page)).toBe('blank');
 	// Moving from the button into the picker leaves the button, which must not send the preview back.
@@ -118,7 +120,7 @@ test('pointing at the blank table opens the size picker, and its preview holds w
 
 test('while the picker is open the preview stays the blank table even if the pointer passes over another button', async ({ page, renderBlock }) => {
 	await renderBlock('');
-	await buttons(page).last().hover();
+	await blankButton(page).hover();
 	await expect(page.locator('.bt-grid-picker')).toBeVisible();
 	// A mouseover on a neighbouring button, as the pointer crosses the gap on its way to the picker.
 	await page.evaluate(() => {
@@ -130,7 +132,7 @@ test('while the picker is open the preview stays the blank table even if the poi
 
 test('the picker closes when the pointer goes away, and the preview returns to the first template', async ({ page, renderBlock }) => {
 	await renderBlock('');
-	await buttons(page).last().hover();
+	await blankButton(page).hover();
 	await expect(page.locator('.bt-grid-picker')).toBeVisible();
 	await page.mouse.move(2, 2);
 	await expect(page.locator('.bt-grid-picker')).toHaveCount(0);
@@ -139,7 +141,7 @@ test('the picker closes when the pointer goes away, and the preview returns to t
 
 test('choosing a size in the picker writes a table of that size into the note', async ({ page, renderBlock }) => {
 	await renderBlock('');
-	await buttons(page).last().hover();
+	await blankButton(page).hover();
 	await expect(page.locator('.bt-grid-picker')).toBeVisible();
 	// The cell at row 2, column 3 (zero-based 1, 2) is a table of 2 rows by 3 columns.
 	await page.locator('.bt-gp-cell[data-r="1"][data-c="2"]').hover();
@@ -151,7 +153,7 @@ test('choosing a size in the picker writes a table of that size into the note', 
 
 test('the blank table\'s preview follows the size under the pointer in the picker', async ({ page, renderBlock }) => {
 	await renderBlock('');
-	await buttons(page).last().hover();
+	await blankButton(page).hover();
 	await expect(page.locator('.bt-grid-picker')).toBeVisible();
 	const columns = () => page.evaluate(() => document.querySelector('.bt-template-preview-item.is-active')?.querySelectorAll('thead th.bt-th').length ?? -1);
 	await page.locator('.bt-gp-cell[data-r="1"][data-c="4"]').hover();
