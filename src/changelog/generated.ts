@@ -9,6 +9,12 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+	{ version: "1.7.6", date: "2026-11-29", changes: [
+		"refactor: write a multi-sheet block as version 2 like any other table",
+		"feat: put the paste button first among the ways to begin a table",
+		"feat: start a table or a sheet from a copied table",
+		"fix: keep merged cells when a whole table is pasted onto a header",
+	] },
 	{ version: "1.7.5", date: "2026-11-28", changes: [
 		"feat: insert several rows or columns at once",
 		"fix: read dates and sort text the same way everywhere",
