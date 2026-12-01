@@ -3,13 +3,10 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 
 /**
- * The renderer is being made to run on any host: it asks for what it needs through a `Host` it is given and imports
- * nothing of Obsidian, type-only imports included. This is the list of files in its closure that still do. It only
- * shrinks: a file that no longer names Obsidian must come off it, and no other may join. When it is empty the renderer
- * is free of Obsidian and the list goes.
+ * The renderer runs on any host: it asks for what it needs through a `Host` it is given and imports nothing of
+ * Obsidian, type-only imports included.
  */
-const STILL_NAMES_OBSIDIAN: readonly string[] = [
-];
+const STILL_NAMES_OBSIDIAN: readonly string[] = [];
 
 const NAMES_OBSIDIAN = /from\s*['"]obsidian['"]|import\(\s*['"]obsidian['"]\s*\)|require\(\s*['"]obsidian['"]\s*\)/;
 
@@ -33,5 +30,15 @@ describe('the renderer and what it imports', () => {
 	it('lists files that are in the closure', async () => {
 		const files = await closure('src/renderer.ts');
 		expect(STILL_NAMES_OBSIDIAN.filter(f => !files.includes(f)), 'not in the closure at all').toEqual([]);
+	});
+
+	it('bundles for a browser with no Obsidian to resolve and no editor library of its own', async () => {
+		const result = await build({
+			entryPoints: ['src/renderer.ts'], bundle: true, write: false, metafile: true, platform: 'browser', format: 'esm',
+			logLevel: 'silent', loader: { '.yaml': 'text', '.css': 'empty' },
+		});
+		const inputs = Object.keys(result.metafile.inputs);
+		expect(inputs.filter(f => /node_modules\/(obsidian|@codemirror)\//.test(f)), 'a host library in the bundle').toEqual([]);
+		expect(inputs.filter(f => f.startsWith('src/')).length).toBeGreaterThan(50);
 	});
 });
