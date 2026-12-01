@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
       - run: npm run changelog:check
       - run: npm test
+      # The package as a user installs it: built, packed, put in an empty project and used.
+      - run: npm run test:package
 
   e2e:
     name: Browser tests

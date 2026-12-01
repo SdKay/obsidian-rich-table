@@ -1,0 +1,118 @@
+[
+	{
+		"name": "a block with sheets is a workbook whatever its version says: 2",
+		"spec": "多表工作簿「与单表解析的结构性判别」",
+		"input": "version: 2\nsheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"reparsed": {
+			"version": 2,
+			"sheets": [
+				{
+					"id": "s_a",
+					"name": "First"
+				},
+				{
+					"id": "s_b",
+					"name": "Second"
+				}
+			]
+		}
+	},
+	{
+		"name": "a block with sheets is a workbook whatever its version says: 3",
+		"spec": "多表工作簿「与单表解析的结构性判别」；读取与写回「版本号」规则 2",
+		"input": "version: 3\nsheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"reparsed": {
+			"version": 2,
+			"sheets": [
+				{
+					"id": "s_a"
+				},
+				{
+					"id": "s_b"
+				}
+			]
+		}
+	},
+	{
+		"name": "a block with sheets is a workbook whatever its version says: none",
+		"spec": "多表工作簿「与单表解析的结构性判别」",
+		"input": "sheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"reparsed": {
+			"version": 2,
+			"sheets": [
+				{
+					"id": "s_a"
+				},
+				{
+					"id": "s_b"
+				}
+			]
+		}
+	},
+	{
+		"name": "the sheet shown first is the one named, else the first",
+		"spec": "多表工作簿「顶层结构」active_sheet",
+		"input": "active_sheet: s_b\nsheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"reparsed": {
+			"active_sheet": "s_b"
+		}
+	},
+	{
+		"name": "an active_sheet that names no sheet falls back to the first",
+		"spec": "多表工作簿「顶层结构」active_sheet",
+		"input": "active_sheet: s_nowhere\nsheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"reparsed": {
+			"active_sheet": "s_a"
+		}
+	},
+	{
+		"name": "a sheet entry is not given a version of its own",
+		"spec": "多表工作簿「单个 Sheet 的结构」",
+		"input": "sheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"reparsed": {
+			"sheets": [
+				{
+					"id": "s_a"
+				},
+				{
+					"id": "s_b"
+				}
+			]
+		},
+		"absent": [
+			"sheets[0].version",
+			"sheets[1].version"
+		]
+	},
+	{
+		"name": "editing one sheet leaves the other as it was",
+		"spec": "多表工作簿「序列化的确定性要求」",
+		"input": "sheets:\n  - id: s_a\n    name: First\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: one } }\n  - id: s_b\n    name: Second\n    columns:\n      - { id: c_a, name: B }\n    rows: []\n",
+		"ops": [
+			{
+				"type": "insert-row",
+				"afterRowId": null,
+				"sheetId": "s_b"
+			}
+		],
+		"reparsed": {
+			"sheets": [
+				{
+					"rows": [
+						{
+							"id": "r_a",
+							"cells": {
+								"c_a": "one"
+							}
+						}
+					]
+				},
+				{
+					"rows": [
+						{}
+					]
+				}
+			]
+		}
+	}
+]

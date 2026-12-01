@@ -36,6 +36,7 @@ UI interaction → StructuralOpV2 (operations.ts) → TableBlock.handleStructura
 - YAML goes through `src/yamlAdapter.ts`. The plugin installs Obsidian's own `parseYaml`/`stringifyYaml` in `onload`; the CLI installs the `yaml` package with the `core` schema, because a default YAML parser turns `2026-07-17` into a timestamp and rewrites every date cell. Parsing or serializing before an adapter is installed throws.
 - A new `StructuralOpV2` variant must also be listed in `STRUCTURAL_OP_TYPE_MAP` (`operations.ts`); `tsc` fails otherwise. A new field that names a row or column id must be added to `ROW_FIELDS`/`COL_FIELDS` in `opCheck.ts`, or the CLI will not check it.
 - The committed `rich-table.cjs` is a build output that agents run directly; commit it with the source change that alters it.
+- `packages/core` is `src/core.ts` and what it imports, built for use outside Obsidian (`node packages/core/build.mjs`, checked by `npm run test:package`); it holds no copy of the source and is `private` until the name is settled. Its conformance vectors (`packages/core/vectors`) state what any implementation must make of a block, each citing the spec rule it rests on and written from the spec rather than from this implementation's output; `test/formatVectors.test.ts` runs them. A change to how blocks are read or written needs a vector, and a vector that disagrees with the code is a question about which one is wrong, not a reason to change the vector.
 
 ## Layout and interaction invariants
 

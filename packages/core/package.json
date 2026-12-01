@@ -1,0 +1,42 @@
+{
+	"name": "@rich-table/core",
+	"version": "0.0.0",
+	"description": "Read, edit and write rich-table blocks without Obsidian.",
+	"private": true,
+	"type": "module",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"require": "./dist/index.cjs"
+		},
+		"./yaml": {
+			"types": "./dist/yaml.d.ts",
+			"import": "./dist/yaml.js",
+			"require": "./dist/yaml.cjs"
+		},
+		"./vectors/*": "./vectors/*"
+	},
+	"files": [
+		"dist",
+		"vectors"
+	],
+	"sideEffects": [
+		"./dist/yaml.js",
+		"./dist/yaml.cjs"
+	],
+	"peerDependencies": {
+		"yaml": "^2.0.0"
+	},
+	"peerDependenciesMeta": {
+		"yaml": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": ">=18"
+	}
+}

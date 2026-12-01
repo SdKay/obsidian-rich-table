@@ -11,6 +11,7 @@ export default defineConfig(
 		'esbuild.config.mjs',
 		'changelog-gen.mjs',
 		'static-export-css-gen.mjs',
+		'packages',
 		// Node command-line tool for agents, not plugin code: it prints to the terminal by design.
 		'src/cli.ts',
 		'skills',

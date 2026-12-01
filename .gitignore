@@ -40,3 +40,6 @@ tmp/
 
 # Windows Alternate Data Streams
 *:*
+
+# built packages
+packages/*/dist

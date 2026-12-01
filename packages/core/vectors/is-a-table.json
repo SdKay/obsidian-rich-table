@@ -1,0 +1,90 @@
+[
+	{
+		"name": "columns with a rows list is a table",
+		"spec": "读取与写回「是否为表格」条件 4",
+		"input": "version: 2\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n",
+		"read": {
+			"kind": "table"
+		}
+	},
+	{
+		"name": "columns with ids and no rows key is a table",
+		"spec": "读取与写回「是否为表格」条件 4",
+		"input": "columns:\n  - { id: c_a, name: A }\n",
+		"read": {
+			"kind": "table"
+		}
+	},
+	{
+		"name": "columns without ids and no rows key is not a table (the format before versions)",
+		"spec": "读取与写回「是否为表格」条件 4 的说明",
+		"input": "columns:\n  - { name: Task }\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "rows that are not a list is not a table",
+		"spec": "读取与写回「是否为表格」条件 4",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: 5\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "a tasks object is a table",
+		"spec": "读取与写回「是否为表格」条件 3",
+		"input": "tasks: { query: not done }\n",
+		"read": {
+			"kind": "table"
+		}
+	},
+	{
+		"name": "an xlsxSource object is a table",
+		"spec": "读取与写回「是否为表格」条件 2",
+		"input": "xlsxSource: { path: a.xlsx }\n",
+		"read": {
+			"kind": "table"
+		}
+	},
+	{
+		"name": "a sheets list with one sheet that has an id is a table",
+		"spec": "读取与写回「是否为表格」条件 1",
+		"input": "sheets:\n  - { id: s_a }\n",
+		"read": {
+			"kind": "table"
+		}
+	},
+	{
+		"name": "a sheets list with no id is not a table",
+		"spec": "读取与写回「是否为表格」条件 1",
+		"input": "sheets:\n  - { name: S }\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "an empty sheets list is not a table",
+		"spec": "读取与写回「是否为表格」条件 1",
+		"input": "sheets: []\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "plain words are not a table",
+		"spec": "读取与写回「不可读的块」",
+		"input": "just some words\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "a list at the top is not a table",
+		"spec": "读取与写回「是否为表格」顶层是对象",
+		"input": "- a\n- b\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	}
+]

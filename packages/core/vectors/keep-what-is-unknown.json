@@ -1,0 +1,128 @@
+[
+	{
+		"name": "a key on the table is written back",
+		"spec": "读取与写回「写回」第 1 项",
+		"input": "x_top: { deep: [1, 2] }\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n",
+		"reparsed": {
+			"x_top": {
+				"deep": [
+					1,
+					2
+				]
+			}
+		}
+	},
+	{
+		"name": "a key on a column is written back",
+		"spec": "读取与写回「写回」第 1 项",
+		"input": "columns:\n  - { id: c_a, name: A, x_col: 2 }\nrows: []\n",
+		"reparsed": {
+			"columns": [
+				{
+					"id": "c_a",
+					"x_col": 2
+				}
+			]
+		}
+	},
+	{
+		"name": "a key on a row is written back",
+		"spec": "读取与写回「写回」第 1 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, x_row: 3, cells: {} }\n",
+		"reparsed": {
+			"rows": [
+				{
+					"id": "r_a",
+					"x_row": 3
+				}
+			]
+		}
+	},
+	{
+		"name": "a key on a merge is written back",
+		"spec": "读取与写回「写回」第 1 项",
+		"input": "columns:\n  - { id: c_a, name: A }\n  - { id: c_b, name: B }\nrows:\n  - { id: r_a, cells: {} }\nmerges:\n  - { anchor: r_a.c_a, end: r_a.c_b, x_merge: 4 }\n",
+		"reparsed": {
+			"merges": [
+				{
+					"anchor": "r_a.c_a",
+					"x_merge": 4
+				}
+			]
+		}
+	},
+	{
+		"name": "a key on a style rule is written back",
+		"spec": "读取与写回「写回」第 1 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: {} }\nstyles:\n  - { target: r_a.c_a, bold: true, x_style: 5 }\n",
+		"reparsed": {
+			"styles": [
+				{
+					"target": "r_a.c_a",
+					"x_style": 5
+				}
+			]
+		}
+	},
+	{
+		"name": "a key on a workbook and on a sheet is written back",
+		"spec": "读取与写回「写回」第 1 项",
+		"input": "x_book: 1\nsheets:\n  - { id: s_a, x_sheet: 2, columns: [], rows: [] }\n",
+		"reparsed": {
+			"x_book": 1,
+			"sheets": [
+				{
+					"id": "s_a",
+					"x_sheet": 2
+				}
+			]
+		}
+	},
+	{
+		"name": "a cell under a column the table does not have is written back",
+		"spec": "读取与写回「写回」第 2 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: { c_a: one, c_gone: stray } }\n",
+		"reparsed": {
+			"rows": [
+				{
+					"cells": {
+						"c_a": "one",
+						"c_gone": "stray"
+					}
+				}
+			]
+		}
+	},
+	{
+		"name": "a formula under a column the table does not have is written back",
+		"spec": "读取与写回「写回」第 2 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: {}, formulas: { c_gone: \"=1+1\" } }\n",
+		"reparsed": {
+			"rows": [
+				{
+					"formulas": {
+						"c_gone": "=1+1"
+					}
+				}
+			]
+		}
+	},
+	{
+		"name": "what the user deletes takes its unknown keys with it",
+		"spec": "读取与写回「写回」末段",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, x_row: 1, cells: {} }\n  - { id: r_b, cells: {} }\n",
+		"ops": [
+			{
+				"type": "delete-row",
+				"rowId": "r_a"
+			}
+		],
+		"reparsed": {
+			"rows": [
+				{
+					"id": "r_b"
+				}
+			]
+		}
+	}
+]

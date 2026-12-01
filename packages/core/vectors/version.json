@@ -1,0 +1,69 @@
+[
+	{
+		"name": "a block with no version is version 2",
+		"spec": "读取与写回「版本号」：version 键不存在时版本号为 2",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\n",
+		"read": {
+			"kind": "table",
+			"version": 2
+		}
+	},
+	{
+		"name": "version 3 is read as a table, and written as 2",
+		"spec": "读取与写回「版本号」规则 2：版本号是 3 按版本 2 处理",
+		"input": "version: 3\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n",
+		"read": {
+			"kind": "table"
+		},
+		"reparsed": {
+			"version": 2,
+			"columns": [
+				{
+					"id": "c_a",
+					"name": "A"
+				}
+			]
+		}
+	},
+	{
+		"name": "a version above what is supported is too new",
+		"spec": "读取与写回「版本号」规则 3：版本过高",
+		"input": "version: 4\ncolumns: []\nrows: []\n",
+		"read": {
+			"kind": "too-new",
+			"version": 4
+		}
+	},
+	{
+		"name": "a version of 1 is unreadable",
+		"spec": "读取与写回「版本号」规则 4：版本号小于 2",
+		"input": "version: 1\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "a version that is not a whole number is unreadable",
+		"spec": "读取与写回「版本号」规则 1：不是非负整数",
+		"input": "version: 2.5\ncolumns: []\nrows: []\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "a version that is a string is unreadable",
+		"spec": "读取与写回「版本号」规则 1：不是数值",
+		"input": "version: \"2\"\ncolumns: []\nrows: []\n",
+		"read": {
+			"kind": "unreadable"
+		}
+	},
+	{
+		"name": "a block of only blanks is empty",
+		"spec": "读取与写回「空块」：没有非空行的代码块是空块",
+		"input": "  \n\n",
+		"read": {
+			"kind": "empty"
+		}
+	}
+]
