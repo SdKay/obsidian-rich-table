@@ -1,5 +1,5 @@
 import type { App, Component } from 'obsidian';
-import type { Scope } from './host';
+import type { NoteEditor, NoteEditorOptions } from './host';
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
@@ -68,29 +68,9 @@ export function getMarkdownEditorClass(app: App): MarkdownEditorCtor | null {
 	return cached;
 }
 
-export interface NativeCellEditorOptions {
-	app: App;
-	host: HTMLElement;
-	owner: Scope;
-	sourcePath: string;
-	value: string;
-	/** Enter / Escape / Tab as the cell sees them; return true to claim the key. */
-	onKey: (key: 'Enter' | 'Escape' | 'Tab' | 'Shift-Tab') => void;
-	onChange?: (value: string) => void;
-}
-
-export interface NativeCellEditor {
-	view: EditorView;
-	getValue(): string;
-	focus(): void;
-	/** Selects all text, or puts the caret at the end. */
-	select(all: boolean): void;
-	destroy(): void;
-}
-
-/** Mounts the native editor in `host`, or returns null when it is unavailable. */
-export function mountNativeCellEditor(opts: NativeCellEditorOptions): NativeCellEditor | null {
-	const Base = getMarkdownEditorClass(opts.app);
+/** Mounts the native editor in `opts.container`, or returns null when it is unavailable. */
+export function mountNativeCellEditor(app: App, opts: NoteEditorOptions): NoteEditor | null {
+	const Base = getMarkdownEditorClass(app);
 	if (!Base) return null;
 	const { onKey, onChange } = opts;
 
@@ -114,7 +94,7 @@ export function mountNativeCellEditor(opts: NativeCellEditorOptions): NativeCell
 	}
 
 	const owner: EditorOwner = {
-		app: opts.app,
+		app,
 		editMode: null,
 		get editor() { return editor.editor; },
 		file: null,
@@ -125,7 +105,7 @@ export function mountNativeCellEditor(opts: NativeCellEditorOptions): NativeCell
 		onMarkdownScroll: () => undefined,
 		scroll: 0,
 	};
-	const editor = new CellEditor(opts.app, opts.host, owner);
+	const editor = new CellEditor(app, opts.container, owner);
 	owner.editMode = editor;
 	// The editor lives as long as the table does, or until it is destroyed, whichever is first.
 	let alive = true;
@@ -135,11 +115,11 @@ export function mountNativeCellEditor(opts: NativeCellEditorOptions): NativeCell
 		editor.unload();
 	};
 	editor.load();
-	opts.owner.register(unload);
+	opts.scope.register(unload);
 	editor.set(opts.value);
 
 	return {
-		view: editor.cm,
+		dom: editor.cm.dom,
 		getValue: () => editor.get(),
 		focus: () => editor.cm.focus(),
 		select: all => {

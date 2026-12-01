@@ -70,7 +70,7 @@ async function exportBlock(host: BlockExportHost, request: BlockExportRequest): 
 		for (const sheet of sheetsOf(doc)) {
 			const el = screen.createDiv();
 			// A sheet with no column draws nothing, so it has no shell and is left out.
-			await renderTable(sheet.model, host.choiceRegistry, el, obsidianHost(host.app), host.app, scopeOf(component), request.sourcePath);
+			await renderTable(sheet.model, host.choiceRegistry, el, obsidianHost(host.app), scopeOf(component), request.sourcePath);
 			const shell = el.querySelector<HTMLElement>('.bt-render-root-shell');
 			if (!shell) continue;
 			await styled(shell);

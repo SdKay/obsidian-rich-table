@@ -1,14 +1,11 @@
-import type { App } from 'obsidian';
-import { WikilinkInputSuggest } from './wikilinkInputSuggest';
 import type { CellChangeHandler, EditNavigateHandler, EditNavigateMove, StructuralOpHandler } from './renderTypes';
 import { registerLiveEdit, clearLiveEdit } from './renderEditHandoff';
 import type { TableModelV2 } from './model';
 import { labelFormulaToIds } from './formulaLabel';
 import { decidePaste, insertPlainText, payloadOf, takePlainPaste, type ClipboardPayload } from './editorPaste';
 import { trackCellContextMenu } from './renderEditorMenu';
-import { mountNativeCellEditor } from './nativeCellEditor';
 import { backspaceInList, continueList, listStartAnyNumber, renumberLists } from './cellList';
-import type { Scope } from './host';
+import type { Host, Scope } from './host';
 
 /** The text with its numbered lists numbered the way they are shown, so what is stored and what is seen agree. */
 const numberedAsShown = (text: string): string => renumberLists(text, listStartAnyNumber());
@@ -252,7 +249,7 @@ export function enterNativeEditMode(
 	rawValue: string,
 	rowIdx: number,
 	colIdx: number,
-	app: App,
+	host: Host,
 	sourcePath: string,
 	scope: Scope,
 	onCellChange: CellChangeHandler,
@@ -264,7 +261,7 @@ export function enterNativeEditMode(
 	el.empty();
 	el.addClass('bt-editing');
 	el.style.removeProperty('box-shadow');
-	const host = el.createDiv({ cls: 'bt-cell-editor bt-native-editor' });
+	const container = el.createDiv({ cls: 'bt-cell-editor bt-native-editor' });
 
 	// Cached on every change: once a rebuild destroys the editor its state is gone,
 	// but the resumed edit still needs the draft.
@@ -285,8 +282,8 @@ export function enterNativeEditMode(
 		for (const n of savedNodes) el.appendChild(n);
 	};
 	const keepDraft = () => { draft = editor?.getValue() ?? draft; };
-	const editor = mountNativeCellEditor({
-		app, host, owner: scope, sourcePath, value: initialText ?? rawValue,
+	const editor = host.noteEditor?.mount({
+		container, scope, sourcePath, value: initialText ?? rawValue,
 		onChange: keepDraft,
 		onKey: key => {
 			if (key === 'Escape') finish(false, 'stay');
@@ -301,8 +298,8 @@ export function enterNativeEditMode(
 		for (const n of savedNodes) el.appendChild(n);
 		return false;
 	}
-	editor.view.dom.addEventListener('focusout', () => {
-		window.setTimeout(() => { if (!editor.view.dom.contains(activeDocument.activeElement)) finish(true); }, 0);
+	editor.dom.addEventListener('focusout', () => {
+		window.setTimeout(() => { if (!editor.dom.contains(activeDocument.activeElement)) finish(true); }, 0);
 	});
 	editor.focus();
 	// Like the built-in editor: opening on the stored value selects it, so one keystroke replaces it;
@@ -321,7 +318,7 @@ export function enterEditMode(
 	rawValue: string,
 	rowIdx: number,
 	colIdx: number,
-	app: App,
+	host: Host,
 	sourcePath: string,
 	onCellChange: CellChangeHandler,
 	onPasteGrid?: (values: string[][], merges?: { r1: number; c1: number; r2: number; c2: number }[]) => void,
@@ -351,7 +348,7 @@ export function enterEditMode(
 	editor.textContent = initialText ?? rawValue;
 
 	// WikilinkInputSuggest attaches to the div directly (no hacks needed)
-	new WikilinkInputSuggest(app, editor, sourcePath);
+	host.linkSuggest?.(editor, sourcePath);
 
 	if (cacheKey) registerLiveEdit(cacheKey, rowIdx, colIdx, () => editor.textContent ?? '');
 

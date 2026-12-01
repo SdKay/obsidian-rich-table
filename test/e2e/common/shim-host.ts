@@ -3,7 +3,11 @@
  * renderer is given this where the plugin gives it Obsidian's.
  */
 import type { Host, HostMenu, MenuItemSpec, OpenTarget, Scope } from '../../../src/host';
+import type { App } from 'obsidian';
 import { Component, Keymap, Menu, MarkdownRenderer, setIcon } from './obsidian-shim';
+import { FillSequenceModal } from '../../../src/fillSequenceModal';
+import { mountNativeCellEditor, nativeEditorEnabled } from '../../../src/nativeCellEditor';
+import { WikilinkInputSuggest } from '../../../src/wikilinkInputSuggest';
 
 export function shimMenu(): HostMenu & { raw: Menu } {
 	const raw = new Menu();
@@ -36,7 +40,9 @@ export function shimScope(component: Component = new Component()): Scope & { com
 	};
 }
 
+/** The renderer's optional host features are the plugin's own modules over the shim, so the tests that drive them run the real code. */
 export function shimHost(): Host {
+	const app = {} as App;
 	return {
 		menu: () => shimMenu(),
 		notify: text => { void text; },
@@ -48,6 +54,12 @@ export function shimHost(): Host {
 		openTarget: evt => {
 			const where = Keymap.isModEvent(evt);
 			return where === false ? 'current' : where === true ? 'tab' : (where as OpenTarget);
+		},
+		fillDialog: (count, onFill) => { new FillSequenceModal(app, count, onFill).open(); },
+		linkSuggest: (el, sourcePath) => { new WikilinkInputSuggest(app, el as HTMLDivElement, sourcePath); },
+		noteEditor: {
+			enabled: nativeEditorEnabled,
+			mount: options => mountNativeCellEditor(app, options),
 		},
 	};
 }

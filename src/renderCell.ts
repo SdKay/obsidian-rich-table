@@ -1,4 +1,3 @@
-import type { App } from 'obsidian';
 import { t, sortActiveLabel, typeLabel, hiddenColsLabel } from './i18n';
 import type { ColumnDefV2, TableModelV2 } from './model';
 import { FORMULA_ERROR_CODES } from './formula';
@@ -16,7 +15,6 @@ import {
 import type { ResolvedStyleV2 } from './styleTarget';
 import { copyRangeToClipboard, copyRangeAsMarkdown } from './renderClipboard';
 import { enterDateEditMode, enterEditMode, enterNativeEditMode, type FormulaEditHooks } from './renderEditMode';
-import { nativeEditorEnabled } from './nativeCellEditor';
 import { idFormulaToLabel } from './formulaLabel';
 import { type CellOpEntry, DATA_CELL_PANEL_OPS, dataCellOps, openFilterPanel, openCellPanel, buildAlignCellOp, withEdits } from './renderPanel';
 import { showMenuPinned } from './renderHoverPin';
@@ -116,7 +114,6 @@ export interface RenderRowOptions {
 	registry:        ChoiceRegistry;
 	getRegistry:     () => ChoiceRegistry;
 	host:            Host;
-	app:             App;
 	sourcePath:      string;
 	scope: Scope;
 	isHeader:        boolean;
@@ -146,7 +143,7 @@ export interface RenderRowOptions {
 
 export async function renderRow(options: RenderRowOptions): Promise<void> {
 	const {
-		tr, rowIdx, model, occupied, registry, getRegistry, host, app, sourcePath, scope, isHeader,
+		tr, rowIdx, model, occupied, registry, getRegistry, host, sourcePath, scope, isHeader,
 		edits, merges, styleOf, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 		onEnterFormulaMode, onExitFormulaMode,
 	} = options;
@@ -235,12 +232,12 @@ export async function renderRow(options: RenderRowOptions): Promise<void> {
 
 		if (isHeader) {
 			await renderHeaderCell({
-				el, value, col, colIdx, getRegistry, host, app, sourcePath, model, scope,
+				el, value, col, colIdx, getRegistry, host, sourcePath, model, scope,
 				edits, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 			});
 		} else {
 			await renderDataCell({
-				el, value, col, rowIdx, colIdx, registry, host, app, sourcePath, scope, model,
+				el, value, col, rowIdx, colIdx, registry, host, sourcePath, scope, model,
 				edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate,
 				onEnterFormulaMode, onExitFormulaMode,
 			});
@@ -256,7 +253,6 @@ export interface RenderHeaderCellOptions {
 	colIdx:          number;
 	getRegistry:     () => ChoiceRegistry;
 	host:            Host;
-	app:             App;
 	sourcePath:      string;
 	model:           TableModelV2;
 	scope: Scope;
@@ -276,7 +272,7 @@ const HEADER_PANEL_OPS = [
 
 async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void> {
 	const {
-		el, value, col, colIdx, getRegistry, host, app, sourcePath, model, scope,
+		el, value, col, colIdx, getRegistry, host, sourcePath, model, scope,
 		edits, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 	} = options;
 	const run = edits.run;
@@ -414,7 +410,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 		bindCellActivation(el, {
 			getSingleClickEdit: () => getSingleClickEdit?.() ?? false,
 			delayMs: 200,
-			primaryAction: (_evt, seedChar) => { if (el.isConnected) enterEditMode(el, value, 0, colIdx, app, sourcePath, onCellChange, onPasteGridHeader, cacheKey, seedChar, onEditNavigate, undefined); },
+			primaryAction: (_evt, seedChar) => { if (el.isConnected) enterEditMode(el, value, 0, colIdx, host, sourcePath, onCellChange, onPasteGridHeader, cacheKey, seedChar, onEditNavigate, undefined); },
 			panelAction: (evt) => openPanel(evt),
 		});
 	}
@@ -425,7 +421,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 	// draft text was typed, instead of silently reverting to the column's stored name.
 	if (renamable && cacheKey) {
 		const resume = takeLiveEdit(cacheKey, 0, colIdx);
-		if (resume) enterEditMode(el, value, 0, colIdx, app, sourcePath, onCellChange, onPasteGridHeader, cacheKey, resume.getDraftText(), onEditNavigate, undefined);
+		if (resume) enterEditMode(el, value, 0, colIdx, host, sourcePath, onCellChange, onPasteGridHeader, cacheKey, resume.getDraftText(), onEditNavigate, undefined);
 	}
 
 	// Double-click / Ctrl+click → style-and-type panel is wired via bindCellActivation above.
@@ -496,7 +492,6 @@ export interface RenderDataCellOptions {
 	colIdx:          number;
 	registry:        ChoiceRegistry;
 	host:            Host;
-	app:             App;
 	sourcePath:      string;
 	scope: Scope;
 	model:           TableModelV2;
@@ -511,7 +506,7 @@ export interface RenderDataCellOptions {
 
 async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 	const {
-		el, value, col, rowIdx, colIdx, registry, host, app, sourcePath, scope, model,
+		el, value, col, rowIdx, colIdx, registry, host, sourcePath, scope, model,
 		edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate,
 		onEnterFormulaMode, onExitFormulaMode,
 	} = options;
@@ -724,8 +719,8 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 
 	/** Plain text cells only: a formula cell keeps the built-in editor, which owns formula mode. */
 	const tryNativeEdit = (draft?: string, seedChar?: string): boolean =>
-		nativeEditorEnabled() && !seedChar && !existingFormula && editable
-		&& enterNativeEditMode(el, value, rowIdx, colIdx, app, sourcePath, scope, onCellChange, onEditNavigate, cacheKey, draft);
+		!!host.noteEditor?.enabled() && !seedChar && !existingFormula && editable
+		&& enterNativeEditMode(el, value, rowIdx, colIdx, host, sourcePath, scope, onCellChange, onEditNavigate, cacheKey, draft);
 
 	const openDataPanel = () => { if (!el.hasClass('bt-editing')) openPanel({ showTextColor: true }); };
 
@@ -746,7 +741,7 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 			primaryAction: (_evt, seedChar) => {
 				if (!el.isConnected) return;
 				if (tryNativeEdit(undefined, seedChar)) return;
-				enterEditMode(el, formulaDisplayValue, rowIdx, colIdx, app, sourcePath, onCellChange, onPasteGrid, cacheKey, seedChar, onEditNavigate, formulaHooks);
+				enterEditMode(el, formulaDisplayValue, rowIdx, colIdx, host, sourcePath, onCellChange, onPasteGrid, cacheKey, seedChar, onEditNavigate, formulaHooks);
 			},
 			panelAction: () => openDataPanel(),
 		});
@@ -760,7 +755,7 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 		const resume = takeLiveEdit(cacheKey, rowIdx, colIdx);
 		if (resume) {
 			const draft = resume.getDraftText();
-			if (!tryNativeEdit(draft)) enterEditMode(el, value, rowIdx, colIdx, app, sourcePath, onCellChange, onPasteGrid, cacheKey, draft, onEditNavigate, formulaHooks);
+			if (!tryNativeEdit(draft)) enterEditMode(el, value, rowIdx, colIdx, host, sourcePath, onCellChange, onPasteGrid, cacheKey, draft, onEditNavigate, formulaHooks);
 		}
 	}
 

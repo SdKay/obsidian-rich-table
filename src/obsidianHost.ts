@@ -1,5 +1,8 @@
 import { Component, Keymap, MarkdownRenderer, Menu, Notice, setIcon, type App } from 'obsidian';
 import type { Host, HostMenu, MenuItemSpec, Scope } from './host';
+import { FillSequenceModal } from './fillSequenceModal';
+import { mountNativeCellEditor, nativeEditorEnabled } from './nativeCellEditor';
+import { WikilinkInputSuggest } from './wikilinkInputSuggest';
 
 /**
  * Obsidian's menu as the renderer is promised one. What Obsidian's own does not say is made certain here: the menu
@@ -64,6 +67,12 @@ export function obsidianHost(app: App): Host {
 		openTarget: evt => {
 			const where = Keymap.isModEvent(evt);
 			return where === false ? 'current' : where === true ? 'tab' : where;
+		},
+		fillDialog: (count, onFill) => { new FillSequenceModal(app, count, onFill).open(); },
+		linkSuggest: (el, sourcePath) => { new WikilinkInputSuggest(app, el as HTMLDivElement, sourcePath); },
+		noteEditor: {
+			enabled: nativeEditorEnabled,
+			mount: options => mountNativeCellEditor(app, options),
 		},
 	};
 }

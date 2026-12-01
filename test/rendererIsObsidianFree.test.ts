@@ -9,13 +9,6 @@ import { readFileSync } from 'node:fs';
  * is free of Obsidian and the list goes.
  */
 const STILL_NAMES_OBSIDIAN: readonly string[] = [
-	'src/fillSequenceModal.ts',
-	'src/nativeCellEditor.ts',
-	'src/renderCell.ts',
-	'src/renderEditMode.ts',
-	'src/renderEditorMenu.ts',
-	'src/renderer.ts',
-	'src/wikilinkInputSuggest.ts',
 ];
 
 const NAMES_OBSIDIAN = /from\s*['"]obsidian['"]|import\(\s*['"]obsidian['"]\s*\)|require\(\s*['"]obsidian['"]\s*\)/;

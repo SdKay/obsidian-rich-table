@@ -67,6 +67,15 @@ test.describe('cell-edit-lifecycle', () => {
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 		await expect.poll(async () => JSON.stringify(await ops(page))).toContain('click away');
 	});
+	// Link completion is the host's: with it, a typed `[` is answered with its closing bracket.
+	test('the editor of a text cell offers the host\'s link completion', async ({ page, renderFull }) => {
+		await renderFull(SOURCE);
+		await startEditing(page);
+		await page.keyboard.press('Control+a');
+		await page.keyboard.type('[');
+		expect(await page.locator(`${CELL} .bt-cell-editor`).textContent()).toBe('[]');
+	});
+
 	// The note editor can't be built in the harness (no embedRegistry), which is
 	// exactly the "Obsidian changed its internals" case: the built-in editor must
 	// take over, with the column width untouched by the failed attempt.

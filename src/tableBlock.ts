@@ -377,7 +377,6 @@ export class TableBlock extends MarkdownRenderChild {
 					() => this.plugin.choiceRegistry,
 					tmp,
 					obsidianHost(this.plugin.app),
-					this.plugin.app,
 					scopeOf(this),
 					this.sourcePath,
 					{
@@ -718,7 +717,7 @@ export class TableBlock extends MarkdownRenderChild {
 		const previewEls = new Map<string, HTMLElement>();
 		const pending: Promise<void>[] = [];
 		const draw = (el: HTMLElement, model: TableModelV2) =>
-			renderTable(model, () => this.plugin.choiceRegistry, el, obsidianHost(this.plugin.app), this.plugin.app, scopeOf(this), this.sourcePath);
+			renderTable(model, () => this.plugin.choiceRegistry, el, obsidianHost(this.plugin.app), scopeOf(this), this.sourcePath);
 		for (const e of entries) {
 			if ('hint' in e.preview) {
 				// No table content exists to preview before a file is even chosen —

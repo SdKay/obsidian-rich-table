@@ -248,7 +248,7 @@ export class XlsxFileViewer extends Component {
 		this.shownSheetId = workbook ? (workbook.activeSheetId ?? workbook.sheets[0]?.id ?? null) : null;
 
 		const hasTabs = !!workbook && workbook.sheets.length > 1;
-		await renderTable(active, () => this.host.choiceRegistry, tmp, obsidianHost(this.host.app), this.host.app, scopeOf(this), file.path, {
+		await renderTable(active, () => this.host.choiceRegistry, tmp, obsidianHost(this.host.app), scopeOf(this), file.path, {
 			cacheKey: this.cacheKey,
 			forceStatusBarPinned: hasTabs,
 		});

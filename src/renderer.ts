@@ -1,6 +1,5 @@
 import { clampToValidCell, moveCell, type NavCell } from './cellNav';
 import type { ChoiceRegistry } from './choiceRegistry';
-import { FillSequenceModal } from './fillSequenceModal';
 import { collapsedRowsLabel, deleteColsLabel, deleteRowsLabel, hiddenRowsLabel, hideColsLabel, hideRowsLabel, t } from './i18n';
 import { createLayoutSync } from './layoutSync';
 import type { ColumnDefV2, CtrlColButtonId, TableModelV2 } from './model';
@@ -41,7 +40,6 @@ import { AUTOFIT_OFFSET, SEL_CELL, SEL_UNIT, VIEW_EDGE_GAP } from './selectorLay
 import { fillRuns } from './sequenceFill';
 import { shellStyled, whenStylesReady } from './stylesReady';
 import { colIndexToLetter } from './utils';
-import type { App } from 'obsidian';
 import type { Host, Scope } from './host';
 
 export interface RenderTableOptions {
@@ -82,8 +80,6 @@ export async function renderTable(
 	getRegistry: () => ChoiceRegistry,
 	container: HTMLElement,
 	host: Host,
-	/** Still here for the three things that need Obsidian's app (the fill dialog, link suggestions, the native editor); goes when they leave the renderer. */
-	app: App,
 	scope: Scope,
 	sourcePath: string,
 	options: RenderTableOptions = {},
@@ -717,14 +713,14 @@ export async function renderTable(
 	let selectionPanel: HTMLElement | null = null;
 	/** Auto-fill for a row/column selection: each selected column (or row) is its own run. */
 	const autoFillOp = (axis: 'row' | 'col', lo: number, hi: number): CellOpEntry | undefined => {
-		if (!edits.can('fill-cells')) return undefined;
+		if (!edits.can('fill-cells') || !host.fillDialog) return undefined;
 		const runs = fillRuns(axis, model.rows.map(r => r.id), model.columns.map(c => c.id), lo, hi);
 		const length = runs[0]?.cells.length ?? 0;
 		if (length === 0) return undefined;
 		return { icon: 'list-ordered', label: t('fillMenu'), emits: ['fill-cells'], action: () => {
-			new FillSequenceModal(app, length, values => {
+			host.fillDialog?.(length, values => {
 				for (const fill of runs) run({ type: 'fill-cells', cells: fill.cells, values });
-			}).open();
+			});
 		} };
 	};
 
@@ -821,7 +817,7 @@ export async function renderTable(
 	const thead = table.createEl('thead');
 	if (rowSpace(model).hasHeader) {
 		await renderRow({
-			tr: thead.createEl('tr'), rowIdx: 0, model, occupied, registry, getRegistry, host, app, sourcePath, scope, isHeader: true,
+			tr: thead.createEl('tr'), rowIdx: 0, model, occupied, registry, getRegistry, host, sourcePath, scope, isHeader: true,
 			edits, merges, styleOf, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 		});
 	}
@@ -900,7 +896,7 @@ export async function renderTable(
 			// its DOM parent changes, so rowspan never has to cross into tbody.
 			const tr = displayIdx < headerRowSpan ? thead.createEl('tr') : tbody.createEl('tr');
 			await renderRow({
-				tr, rowIdx: displayIdx, model, occupied, registry, getRegistry, host, app, sourcePath, scope, isHeader: false,
+				tr, rowIdx: displayIdx, model, occupied, registry, getRegistry, host, sourcePath, scope, isHeader: false,
 				edits, merges, styleOf, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 				onEnterFormulaMode: (insertText) => formulaPick.enter(insertText),
 				onExitFormulaMode: () => formulaPick.exit(),
