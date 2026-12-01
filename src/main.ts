@@ -1,4 +1,4 @@
-import { Component, Editor, MarkdownView, Plugin, parseYaml, stringifyYaml } from 'obsidian';
+import { Component, Editor, MarkdownView, Plugin, getLanguage, parseYaml, stringifyYaml } from 'obsidian';
 import { TaskSource } from './tasks/taskSource';
 import { XlsxFileView, XLSX_VIEW_TYPE } from './xlsxFileView';
 import { enableXlsxView, disableXlsxView, type ViewRegistryLike } from './xlsxViewRegistration';
@@ -10,7 +10,7 @@ import type { BetterTableSettings } from './model';
 import { planRichTableBlockInsertion } from './insertRichTableBlock';
 import { planMarkdownTableConversion, type MarkdownTableConversionPlan } from './convertMarkdownTable';
 import { ChangelogModal, shouldShowChangelog } from './changelogModal';
-import { t } from './i18n';
+import { setLanguageSource, t } from './i18n';
 import { resolveDefaultTheme } from './themes';
 import { computeCacheKey } from './blockCacheKey';
 import { setNativeEditorEnabled } from './nativeCellEditor';
@@ -53,6 +53,7 @@ export default class BetterTablePlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		setYamlAdapter({ parse: parseYaml, stringify: stringifyYaml });
+		setLanguageSource(getLanguage);
 		await this.loadSettings();
 		await this.maybeShowChangelog();
 		this.choiceRegistry = new ChoiceRegistry(this.settings.customChoices);

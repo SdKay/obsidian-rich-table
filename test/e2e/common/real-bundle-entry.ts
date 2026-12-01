@@ -3,10 +3,12 @@
 // Bundled by build-bundle.mjs into real-bundle.generated.js (gitignored,
 // rebuilt fresh before every e2e run — see playwright.config.ts's
 // globalSetup) and exposed on window as `RichTableReal`.
-import { parseYaml, stringifyYaml } from './obsidian-shim';
+import { getLanguage, parseYaml, stringifyYaml } from './obsidian-shim';
+import { setLanguageSource } from '../../../src/i18n';
 import { setYamlAdapter } from '../../../src/yamlAdapter';
 
 setYamlAdapter({ parse: parseYaml, stringify: stringifyYaml });
+setLanguageSource(getLanguage);
 
 export { parseTable, parseWorkbook, parseSource } from '../../../src/parser';
 export { applyFreeze } from '../../../src/renderFreeze';
@@ -62,3 +64,7 @@ export { exportSheetHtml, STATIC_EXPORT_CSS } from '../../../src/staticExport';
 export { exportWorkbookHtml } from '../../../src/staticExport';
 export { createBlockExportProvider } from '../../../src/blockExportProvider';
 export { exportCss } from '../../../src/blockExportProvider';
+
+// A Host built on the shim, and the checks every Host must pass: the contract is run in the page against it.
+export { shimHost, shimMenu } from './shim-host';
+export { contract as hostContract } from './host-contract';

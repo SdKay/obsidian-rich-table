@@ -1,0 +1,90 @@
+/**
+ * What every `Host` must do, written as checks the renderer's own behaviour rests on. A host passes when each holds. The
+ * checks need a page (a DOM and a pointer event), so they run in the browser tests; `contract(makeHost, driver)` returns
+ * the failures as text, empty when the host is sound.
+ *
+ * `driver` is how a test acts on what a host shows, since a real host draws a menu and a test cannot click on it:
+ * `choose(menu, title)` picks an item as a user would, `dismiss(menu)` closes it as a click outside would, and
+ * `endScope(host)` ends what the host's scope holds, as removing the table does.
+ */
+import type { Host, HostMenu } from '../../../src/host';
+
+export interface HostDriver {
+	choose(menu: HostMenu, title: string): boolean;
+	dismiss(menu: HostMenu): void;
+	endScope(host: Host): void;
+}
+
+export function contract(host: Host, driver: HostDriver): string[] {
+	const failures: string[] = [];
+	const check = (name: string, ok: boolean) => { if (!ok) failures.push(name); };
+	const evt = new MouseEvent('contextmenu');
+
+	// A menu tells when it has gone, once, whatever closed it.
+	for (const [how, close] of [
+		['an item is chosen', (m: HostMenu) => driver.choose(m, 'a')],
+		['it is dismissed', (m: HostMenu) => driver.dismiss(m)],
+		['hide() is called', (m: HostMenu) => m.hide()],
+	] as const) {
+		let hidden = 0, clicked = 0;
+		const menu = host.menu().addItem({ title: 'a', onClick: () => { clicked++; } });
+		menu.onHide(() => { hidden++; });
+		menu.showAtMouseEvent(evt);
+		close(menu);
+		check(`onHide runs once when ${how}`, hidden === 1);
+		if (how === 'an item is chosen') check('choosing an item runs its onClick', clicked === 1);
+	}
+
+	// One hide callback: the second replaces the first.
+	{
+		let first = 0, second = 0;
+		const menu = host.menu().addItem({ title: 'a', onClick: () => {} });
+		menu.onHide(() => { first++; }).onHide(() => { second++; });
+		menu.showAtMouseEvent(evt);
+		menu.hide();
+		check('a second onHide replaces the first', first === 0 && second === 1);
+	}
+
+	// hide() on a closed menu is harmless and silent.
+	{
+		let hidden = 0;
+		const menu = host.menu().addItem({ title: 'a', onClick: () => {} });
+		menu.onHide(() => { hidden++; });
+		menu.showAtMouseEvent(evt);
+		menu.hide();
+		let threw = false;
+		try { menu.hide(); } catch { threw = true; }
+		check('hide() on a closed menu does not throw', !threw);
+		check('hide() on a closed menu does not report hiding again', hidden === 1);
+	}
+
+	// An item that is checked and one with an icon the host does not know are accepted.
+	{
+		let threw = false;
+		try { host.menu().addItem({ title: 'x', icon: 'no-such-icon-name', checked: true, onClick: () => {} }).addSeparator().showAtMouseEvent(evt); } catch { threw = true; }
+		check('an unknown icon name and a checked item are not an error', !threw);
+	}
+
+	// Icons and markdown land in the element they are given.
+	{
+		const el = document.createElement('span');
+		host.icon(el, 'plus');
+		check('icon() puts something in the element', el.childNodes.length > 0 || el.dataset.icon !== undefined);
+	}
+
+	// The scope runs what was registered when it ends, and a listener it added goes with it.
+	{
+		let ran = 0, heard = 0;
+		host.scope.register(() => { ran++; });
+		host.scope.registerDomEvent(document, 'keydown', () => { heard++; });
+		document.dispatchEvent(new KeyboardEvent('keydown'));
+		check('a listener added through the scope hears the document', heard === 1);
+		driver.endScope(host);
+		check('ending the scope runs what was registered', ran === 1);
+		document.dispatchEvent(new KeyboardEvent('keydown'));
+		check('ending the scope removes the listener', heard === 1);
+	}
+
+	check('language() is a non-empty code', typeof host.language() === 'string' && host.language().length > 0);
+	return failures;
+}

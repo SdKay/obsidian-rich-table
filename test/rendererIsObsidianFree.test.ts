@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
  */
 const STILL_NAMES_OBSIDIAN: readonly string[] = [
 	'src/fillSequenceModal.ts',
-	'src/i18n/index.ts',
 	'src/nativeCellEditor.ts',
 	'src/renderCalendar.ts',
 	'src/renderCell.ts',

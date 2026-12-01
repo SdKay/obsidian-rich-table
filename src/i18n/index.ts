@@ -1,4 +1,3 @@
-import { getLanguage } from 'obsidian';
 import type { CtrlColButtonId, CtrlColScenario } from '../model';
 import { en, type Dict } from './en';
 import { zh } from './zh';
@@ -10,9 +9,19 @@ import { ko } from './ko';
 /** Adding a language: add `src/i18n/<code>.ts` (typed `Dict`) and one line here. */
 const DICTS: Record<string, Dict> = { en, zh, de, fr, ja, ko };
 
-/** The Obsidian UI language reduced to a key of DICTS; anything unsupported is English. */
+/**
+ * Where the interface language comes from: the host the renderer runs in says it, once, when it starts. A module-level
+ * source because `t()` is called from everywhere and takes no host.
+ */
+let languageSource: () => string = () => 'en';
+
+export function setLanguageSource(source: () => string): void {
+	languageSource = source;
+}
+
+/** The host's language reduced to a key of DICTS; anything unsupported is English. */
 export function currentLang(): string {
-	const code = getLanguage().toLowerCase().split(/[-_]/)[0] ?? 'en';
+	const code = languageSource().toLowerCase().split(/[-_]/)[0] ?? 'en';
 	return code in DICTS ? code : 'en';
 }
 

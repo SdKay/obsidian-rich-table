@@ -1,0 +1,69 @@
+/**
+ * What the renderer needs from the program it runs in, and nothing else. The renderer imports no host's API: it is given
+ * a `Host` and asks it. A host is Obsidian, a web view, a plain page. Every member below is there because the renderer
+ * calls it; add one only with a call that needs it.
+ *
+ * The comments are the contract. A signature alone says there is a menu; it does not say that the menu tells you when it
+ * has gone, and the renderer cannot work if it does not.
+ */
+
+/** Hands the renderer a way to end what it started: when the table is rebuilt or removed, everything registered goes. */
+export interface Scope {
+	/** Runs `cleanup` when the scope ends. The renderer relies on it: a listener left on the document outlives its table. */
+	register(cleanup: () => void): void;
+	/** Adds a listener to the document, removed when the scope ends. */
+	registerDomEvent<K extends keyof DocumentEventMap>(target: Document, type: K, handler: (evt: DocumentEventMap[K]) => void): void;
+}
+
+export interface MenuItemSpec {
+	title: string;
+	/** A Lucide icon name; one the host does not know is left blank, not an error. */
+	icon?: string;
+	checked?: boolean;
+	onClick: () => void;
+}
+
+/**
+ * A menu the renderer builds and shows once.
+ *
+ * - Choosing an item runs its `onClick`, then closes the menu.
+ * - `onHide` runs exactly once when the menu has closed, whatever closed it: an item, a click outside, Escape, `hide()`.
+ *   The renderer holds the pointer's hover state until it runs; a host that never calls it leaves the table stuck.
+ * - `onHide` keeps one callback: a second call replaces the first.
+ * - `hide()` on a menu that is already closed does nothing.
+ */
+export interface HostMenu {
+	addItem(item: MenuItemSpec): HostMenu;
+	addSeparator(): HostMenu;
+	onHide(callback: () => void): HostMenu;
+	/** Shows the menu at the pointer of `evt`. */
+	showAtMouseEvent(evt: MouseEvent): void;
+	hide(): void;
+}
+
+/** Where a click on a link asks to open its target. A click with no modifier is `current`. */
+export type OpenTarget = 'current' | 'tab' | 'split' | 'window';
+
+export interface Host {
+	/** A new menu. */
+	menu(): HostMenu;
+	/** Shows a short message to the user. No result, nothing to close. */
+	notify(text: string): void;
+	/**
+	 * Draws `markdown` into `el` the way the host draws a note. What it makes must carry the classes and attributes the
+	 * renderer looks for in it: `a.internal-link`, `a.external-link`, `data-href` and `input.task-list-item-checkbox`.
+	 * Syntax the host does not draw may come out as the text it was written as.
+	 */
+	renderMarkdown(markdown: string, el: HTMLElement, sourcePath: string, scope: Scope): Promise<void>;
+	/** Puts the icon `name` (a Lucide name) into `el`. */
+	icon(el: HTMLElement, name: string): void;
+	/** The language code of the interface. One the dictionaries lack falls back to English, in the renderer. */
+	language(): string;
+	/** What ends with the table. */
+	scope: Scope;
+
+	/** Where a click with these modifiers asks to open. Without it every open is `current`. */
+	openTarget?(evt: MouseEvent): OpenTarget;
+	/** Puts text on the clipboard. Without it the renderer uses `navigator.clipboard`. */
+	copyText?(text: string): Promise<void>;
+}
