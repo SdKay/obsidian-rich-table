@@ -1,11 +1,14 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { __setLanguage } from 'obsidian';
+import { __setLanguage, getLanguage } from 'obsidian';
 import {
-	t, fmt, pick, currentLang, gridSizeCaption, hideRowsLabel, hideColsLabel, deleteRowsLabel, deleteColsLabel,
+	t, fmt, pick, currentLang, setLanguageSource, gridSizeCaption, hideRowsLabel, hideColsLabel, deleteRowsLabel, deleteColsLabel,
 	statusBarStatsLabel, typeLabel, sortActiveLabel, calendarMoreEventsLabel, sheetFallbackName, tableVersionTooHighMsg,
 	taskFieldLabel, hiddenRowsLabel, hiddenColsLabel,
 } from '../src/i18n';
 import { TASK_FIELDS } from '../src/tasks/taskFields';
+
+// The plugin gives the interface Obsidian's language; these tests set that through the mock.
+setLanguageSource(getLanguage);
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 

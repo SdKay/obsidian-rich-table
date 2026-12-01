@@ -24,7 +24,8 @@ export default defineConfig({
 		// include glob matches *.spec.ts too, and running Playwright's test()
 		// under vitest's runner breaks outright (different, incompatible
 		// test-framework globals).
-		exclude: [...configDefaults.exclude, 'test/e2e/**', 'test/perf/**/*.spec.ts'],
+		// packages/core/package.test.mjs runs under node:test (`npm run test:package`).
+		exclude: [...configDefaults.exclude, 'test/e2e/**', 'test/perf/**/*.spec.ts', 'packages/**'],
 	},
 	resolve: {
 		alias: {

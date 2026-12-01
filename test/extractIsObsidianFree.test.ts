@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /**
  * Rich Search asks for text through modules that must run without Obsidian (and may one day run outside it).
@@ -50,9 +52,23 @@ describe('the source of core.ts, type imports included', () => {
 	});
 
 	it('the check sees a type-only import when there is one', async () => {
-		// renderer.ts imports obsidian, but only some of its imports are types; one that is only a type must still count.
-		const files = await closure('src/renderCtrlCol.ts').catch(() => [] as string[]);
-		const typeOnly = files.find(f => /import type [^;]*from\s*['"]obsidian['"]/.test(readFileSync(f, 'utf8')));
-		expect(typeOnly).toBeDefined();
+		// The bundler erases a type-only import, so only reading the source finds it. The sample is a file that is read
+		// from disk, so a file in src that one day loses its last such import cannot take the proof away.
+		const dir = mkdtempSync(join(tmpdir(), 'rich-table-'));
+		try {
+			const file = join(dir, 'sample.ts');
+			writeFileSync(file, "import type { App } from 'obsidian';\nexport const sample = (app: App) => app;\n");
+			const result = await build({
+				entryPoints: [file], bundle: true, write: false, metafile: true, platform: 'neutral', format: 'esm',
+				external: ['obsidian'], logLevel: 'silent',
+			});
+			const read = Object.keys(result.metafile.inputs).filter(f => f.endsWith('sample.ts'));
+			expect(read).toHaveLength(1);
+			// The bundle has nothing of Obsidian in it, yet the source names it: the reason the source is read too.
+			expect(await importsObsidian(file)).toBe(false);
+			expect(/import type [^;]*from\s*['"]obsidian['"]/.test(readFileSync(file, 'utf8'))).toBe(true);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
