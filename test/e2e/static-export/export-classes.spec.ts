@@ -7,7 +7,10 @@ import { EXPORT_CLASSES } from '../../../src/staticExportClasses';
  * A class missing from the list loses its rules from the export; a class listed that no export holds only adds weight.
  */
 const cols = `columns:\n  - { id: c_a, name: 项 }\n  - { id: c_s, name: 状态, type: task-status }\n  - { id: c_p, name: 优先级, type: priority }\n  - { id: c_r, name: 评分, type: rating }\n  - { id: c_b, name: 完成, type: boolean }\n  - { id: c_d, name: 日期, type: date }\n`;
-const rows = `rows:\n  - { id: r_1, cells: { c_a: '**粗** *斜* ==高亮== [链接](https://x.y) [[笔记]] \`code\`', c_s: todo, c_p: high, c_r: '3', c_b: 'true', c_d: '2026-11-10' } }\n  - { id: r_2, cells: { c_a: "- 列表一\\n- 列表二", c_s: done, c_p: low, c_r: '5', c_b: 'false', c_d: '2026-11-12' } }\n`;
+// The calendar opens on the current month, so the dates it must draw events for are in it.
+const now = new Date();
+const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+const rows = `rows:\n  - { id: r_1, cells: { c_a: '**粗** *斜* ==高亮== [链接](https://x.y) [[笔记]] \`code\`', c_s: todo, c_p: high, c_r: '3', c_b: 'true', c_d: '${month}-10' } }\n  - { id: r_2, cells: { c_a: "- 列表一\\n- 列表二", c_s: done, c_p: low, c_r: '5', c_b: 'false', c_d: '${month}-12' } }\n`;
 const head = (x: string) => `---\nversion: 2\nlocked: true\n${x}${cols}${rows}`;
 
 /** One table per feature that draws something of its own. Add a case when a feature adds markup an export can hold. */
