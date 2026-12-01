@@ -14,7 +14,6 @@ const STILL_NAMES_OBSIDIAN: readonly string[] = [
 	'src/renderCell.ts',
 	'src/renderEditMode.ts',
 	'src/renderEditorMenu.ts',
-	'src/renderRowJump.ts',
 	'src/renderer.ts',
 	'src/wikilinkInputSuggest.ts',
 ];

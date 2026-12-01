@@ -1,4 +1,4 @@
-import { Component, MarkdownRenderer, Menu, Notice, setIcon, type App } from 'obsidian';
+import { Component, Keymap, MarkdownRenderer, Menu, Notice, setIcon, type App } from 'obsidian';
 import type { Host, HostMenu, MenuItemSpec, Scope } from './host';
 
 /**
@@ -61,5 +61,9 @@ export function obsidianHost(app: App): Host {
 			return MarkdownRenderer.render(app, markdown, el, sourcePath, owner);
 		},
 		icon: (el, name) => setIcon(el, name),
+		openTarget: evt => {
+			const where = Keymap.isModEvent(evt);
+			return where === false ? 'current' : where === true ? 'tab' : where;
+		},
 	};
 }

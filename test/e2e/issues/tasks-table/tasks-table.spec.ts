@@ -448,6 +448,13 @@ test.describe('jumping to a task', () => {
 		expect((await b.linkOpenings())[0]?.where).toBe('tab');
 	});
 
+	test('Ctrl+Alt asks for a split and Ctrl+Alt+Shift for a window', async ({ page, renderBlock }) => {
+		const b = await renderBlock(block('tags include #work'), { tasksFrom: NOTES });
+		await link(page, 1).click({ modifiers: ['Control', 'Alt'] });
+		await link(page, 1).click({ modifiers: ['Control', 'Alt', 'Shift'] });
+		expect((await b.linkOpenings()).map(o => o.where)).toEqual(['split', 'window']);
+	});
+
 	test('a table with no file or path column has nothing to jump from', async ({ page, renderBlock }) => {
 		await renderBlock(block('tags include #work').replace(COLUMNS, '').replace('\n---\n', '\ncolumns:\n  - { id: c_body, name: Task, field: body }\n---\n'), { tasksFrom: NOTES });
 		await expect(page.locator('td a.internal-link')).toHaveCount(0);

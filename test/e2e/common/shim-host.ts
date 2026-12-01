@@ -2,8 +2,8 @@
  * A `Host` for the browser tests, built on the shim of Obsidian that the tests already use. It is the first host: the
  * renderer is given this where the plugin gives it Obsidian's.
  */
-import type { Host, HostMenu, MenuItemSpec, Scope } from '../../../src/host';
-import { Component, Menu, MarkdownRenderer, setIcon } from './obsidian-shim';
+import type { Host, HostMenu, MenuItemSpec, OpenTarget, Scope } from '../../../src/host';
+import { Component, Keymap, Menu, MarkdownRenderer, setIcon } from './obsidian-shim';
 
 export function shimMenu(): HostMenu & { raw: Menu } {
 	const raw = new Menu();
@@ -45,5 +45,9 @@ export function shimHost(): Host {
 			return MarkdownRenderer.render(null, markdown, el, sourcePath, null);
 		},
 		icon: (el, name) => setIcon(el, name),
+		openTarget: evt => {
+			const where = Keymap.isModEvent(evt);
+			return where === false ? 'current' : where === true ? 'tab' : (where as OpenTarget);
+		},
 	};
 }

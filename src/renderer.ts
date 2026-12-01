@@ -908,7 +908,7 @@ export async function renderTable(
 			di++;
 		}
 		renderAggregateRows(tbody, model);
-		if (rowJump) renderRowJump(table, model, rowJump);
+		if (rowJump) renderRowJump(host, table, model, rowJump);
 	}
 
 	// Re-apply the Selected highlight carried across the rebuild. Has to happen

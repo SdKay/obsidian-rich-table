@@ -383,7 +383,7 @@ export class TableBlock extends MarkdownRenderChild {
 					{
 						edits, actions, hiddenCtrlColButtons,
 						columnKinds: blockSource?.columnKinds?.bind(blockSource),
-						rowJump: blockSource?.jumpColumn && blockSource.openRow && blockSource.rowNote ? { column: c => blockSource.jumpColumn!(c), note: id => blockSource.rowNote!(id), open: (id, where) => blockSource.openRow!(id, where) } : undefined,
+						rowJump: blockSource?.jumpColumn && blockSource.openRow && blockSource.rowNote ? { column: c => blockSource.jumpColumn!(c), note: id => blockSource.rowNote!(id), open: (id, target) => blockSource.openRow!(id, target === 'current' ? false : target) } : undefined,
 						onRootReady: (root) => { this.renderedRoot = root; },
 						isSwapping: () => this.isRendering,
 						cacheKey: this.cacheKey,
