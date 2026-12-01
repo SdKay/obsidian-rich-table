@@ -341,7 +341,7 @@ export async function renderTable(
 		// (and its centered title, above it) live inside that, not directly
 		// under root, so the title centers over the board's own width rather
 		// than the full row including the icon column.
-		const viewMain = renderViewToolbar({ root, model, registry, edits, activeView });
+		const viewMain = renderViewToolbar({ host, root, model, registry, edits, activeView });
 		const viewWrapper = viewMain.createDiv({ cls: 'bt-table-wrapper' });
 		// The wrapper's base width (--bt-wrapper-width, styles.css) defaults to
 		// max-content — sized to hug the TABLE's own natural width, so a compact
@@ -354,7 +354,7 @@ export async function renderTable(
 		if (activeView.type === 'kanban') {
 			renderKanbanBoard({ model, wrapper: viewWrapper, view: activeView, registry, edits });
 		} else {
-			renderCalendarBoard({ model, wrapper: viewWrapper, root, view: activeView, registry, edits, cacheKey: cacheKey ?? '' });
+			renderCalendarBoard({ host, model, wrapper: viewWrapper, root, view: activeView, registry, edits, cacheKey: cacheKey ?? '' });
 		}
 		await renderFooter();
 		return;
@@ -779,7 +779,7 @@ export async function renderTable(
 
 		const isHeaderSel = r1 === 0 && r2 === 0;
 		selectionPanel = openCellPanel({
-			scope,
+			host, scope,
 			anchor,
 			els: selectedEls,
 			styleTarget: rangeTarget,
@@ -801,13 +801,13 @@ export async function renderTable(
 				{ icon: 'trash', label: deleteColsLabel(c1, c2, colIndexToLetter), danger: true, emits: ['delete-col'],
 					action: () => { for (let ci = c2; ci >= c1; ci--) { const id = colId(model, ci); if (id) run({ type: 'delete-col', colId: id }); } } },
 				{ divider: true },
-				{ ...buildAlignCellOp(existingStyle.align, (align) => run({ type: 'set-align', target: rangeTarget, align })), emits: ['set-align'] },
+				{ ...buildAlignCellOp(host, existingStyle.align, (align) => run({ type: 'set-align', target: rangeTarget, align })), emits: ['set-align'] },
 				{ divider: true },
 				clearCellsOp(r1, r2, c1, c2),
 				{ icon: 'copy', label: t('copyToExcel'),
-					action: () => copyRangeToClipboard(model, r1, r2, c1, c2) },
+					action: () => copyRangeToClipboard(host, model, r1, r2, c1, c2) },
 				{ icon: 'file-text', label: t('copyToMarkdown'),
-					action: () => copyRangeAsMarkdown(model, r1, r2, c1, c2) },
+					action: () => copyRangeAsMarkdown(host, model, r1, r2, c1, c2) },
 			], edits),
 			onApplyStyle: (bg, color, size, bold, italic) => run({ type: 'set-range-style', target: rangeTarget, bg, color, size, bold, italic }),
 			onClose: () => { clearSel(); selectionPanel = null; },
@@ -840,7 +840,7 @@ export async function renderTable(
 
 	// ── Keyboard cell navigation, Selected state (see cellNav.ts) (renderKeyboard.ts) ──
 	renderKeyboard({
-		model, scope, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell,
+		host, model, scope, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell,
 	});
 
 	// ── Table body ───────────────────────────────────────────────────────────
@@ -966,7 +966,7 @@ export async function renderTable(
 
 	// ── Control column (the toolbar on the left) (renderCtrlCol.ts) ──
 	const hasCtrlButtons = renderCtrlCol({
-		model, edits, actions, hiddenCtrlColButtons, forceStatusBarPinned, registry, hooks, root, view, wrapper, computeVisibleGeom, ctrlColLeftGap: CTRL_COL_LEFT_GAP, reserveLeftPad, visibleCols, sel, updateHighlights, showSelectionPanel, canEditSelection,
+		host, model, edits, actions, hiddenCtrlColButtons, forceStatusBarPinned, registry, hooks, root, view, wrapper, computeVisibleGeom, ctrlColLeftGap: CTRL_COL_LEFT_GAP, reserveLeftPad, visibleCols, sel, updateHighlights, showSelectionPanel, canEditSelection,
 	});
 
 	// ── Strip padding ─────────────────────────────────────────────────────────
@@ -981,7 +981,7 @@ export async function renderTable(
 
 	// ── Row / column selector strips (renderSelectorStrips.ts) ──
 	renderSelectorStrips({
-		model, getRegistry, scope, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, topStripPad: TOP_STRIP_PAD, reserveLeftPad, clearSel, autoFillOp, thead, tbody,
+		host, model, getRegistry, scope, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, topStripPad: TOP_STRIP_PAD, reserveLeftPad, clearSel, autoFillOp, thead, tbody,
 	});
 
 	// ── Show/hide overlays on mouse enter/leave (renderOverlays.ts) ──

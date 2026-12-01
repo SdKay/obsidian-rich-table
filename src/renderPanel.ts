@@ -1,4 +1,4 @@
-import { Menu, setIcon } from 'obsidian';
+import type { Host } from './host';
 import { t, hideRowsLabel, hideColsLabel, deleteRowsLabel, deleteColsLabel } from './i18n';
 import type { TableModelV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
@@ -74,6 +74,7 @@ export function withEdits(entries: readonly CellOpEntry[], edits: TableEdits): C
  * set-align — this only builds the menu, not the op.
  */
 export function buildAlignCellOp(
+	host: Host,
 	currentAlign: 'left' | 'center' | 'right' | undefined,
 	onPick: (align: 'left' | 'center' | 'right' | null) => void,
 ): CellOpDef {
@@ -81,26 +82,24 @@ export function buildAlignCellOp(
 		icon: 'chevron-right',
 		label: t('align'),
 		action: (evt: MouseEvent) => {
-			const menu = new Menu();
+			const menu = host.menu();
 			(['left', 'center', 'right'] as const).forEach(a => {
-				menu.addItem(item => {
-					item.setTitle(t(a === 'left' ? 'alignLeft' : a === 'center' ? 'alignCenter' : 'alignRight'));
-					item.setIcon(`align-${a}`);
-					if (currentAlign === a) item.setChecked(true);
-					item.onClick(() => onPick(a));
+				menu.addItem({
+					title: t(a === 'left' ? 'alignLeft' : a === 'center' ? 'alignCenter' : 'alignRight'),
+					icon: `align-${a}`,
+					checked: currentAlign === a,
+					onClick: () => onPick(a),
 				});
 			});
 			menu.addSeparator();
-			menu.addItem(item => {
-				item.setTitle(t('alignClear'));
-				item.onClick(() => onPick(null));
-			});
+			menu.addItem({ title: t('alignClear'), onClick: () => onPick(null) });
 			showMenuPinned(menu, evt);
 		},
 	};
 }
 
 export interface CellPanelConfig {
+	host: Host;
 	scope: Scope;
 	anchor:          HTMLElement;
 	els:             HTMLElement[];
@@ -139,7 +138,7 @@ export const SELECTION_PANEL_OPS: readonly TableOpType[] = [
 ];
 
 /** The panel entries for one data cell (or the merge it anchors) that the table can carry out. */
-export function dataCellOps(rowIdx: number, colIdx: number, model: TableModelV2, edits: TableEdits): CellOpEntry[] {
+export function dataCellOps(host: Host, rowIdx: number, colIdx: number, model: TableModelV2, edits: TableEdits): CellOpEntry[] {
 	const run = edits.run;
 	const merge = getMergeOrigin(rowIdx, colIdx, model);
 	const r1 = merge?.startRow ?? rowIdx;
@@ -174,6 +173,7 @@ export function dataCellOps(rowIdx: number, colIdx: number, model: TableModelV2,
 		{ divider: true },
 		{
 			...buildAlignCellOp(
+				host,
 				cellEffectiveStyle(model, rowIdx, colIdx).align,
 				(align) => {
 					const target = (r1 === r2 && c1 === c2)
@@ -186,9 +186,9 @@ export function dataCellOps(rowIdx: number, colIdx: number, model: TableModelV2,
 		},
 		{ divider: true },
 		{ icon: 'copy', label: t('copyToExcel'),
-			action: () => copyRangeToClipboard(model, r1, r2, c1, c2) },
+			action: () => copyRangeToClipboard(host, model, r1, r2, c1, c2) },
 		{ icon: 'file-text', label: t('copyToMarkdown'),
-			action: () => copyRangeAsMarkdown(model, r1, r2, c1, c2) },
+			action: () => copyRangeAsMarkdown(host, model, r1, r2, c1, c2) },
 	], edits);
 }
 
@@ -403,7 +403,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	// Close any panel that is currently open (restores preview styles on the old cells).
 	closeActivePanel?.();
 
-	const { scope, anchor, els, existingStyle, inheritedStyle = {}, showTextColor, cellOps, kindSection, onApplyStyle } = config;
+	const { host, scope, anchor, els, existingStyle, inheritedStyle = {}, showTextColor, cellOps, kindSection, onApplyStyle } = config;
 
 	const saved = els.map(e => ({
 		bg:       e.style.getPropertyValue('background-color'),
@@ -447,7 +447,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 			}
 			const item = panel.createDiv({ cls: `bt-cp-item${op.danger ? ' bt-cp-danger' : ''}` });
 			const iconEl = item.createSpan({ cls: 'bt-cp-item-icon' });
-			setIcon(iconEl, op.icon);
+			host.icon(iconEl, op.icon);
 			if (op.counted) {
 				const { before, after } = splitCountLabel(op.label);
 				item.createSpan({ text: before });
@@ -566,15 +566,15 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 		const typeRow  = panel.createDiv({ cls: 'bt-cp-type-row' });
 		const typeLeft = typeRow.createDiv({ cls: 'bt-cp-type-left' });
 		const tIcon    = typeLeft.createSpan({ cls: 'bt-cp-item-icon' });
-		setIcon(tIcon, 'tag');
+		host.icon(tIcon, 'tag');
 		typeLeft.createSpan({ text: kinds.label });
 		typeRow.createSpan({ cls: 'bt-cp-chevron', text: '›' });
 		typeRow.addEventListener('click', (evt: MouseEvent) => {
-			const m = new Menu();
+			const m = host.menu();
 			kinds.groups.forEach((group, gi) => {
 				if (gi > 0) m.addSeparator();
 				for (const choice of group) {
-					m.addItem(i => { i.setTitle(choice.label); if (choice.current) i.setChecked(true); i.onClick(() => run(choice.op)); });
+					m.addItem({ title: choice.label, checked: !!choice.current, onClick: () => run(choice.op) });
 				}
 			});
 			showMenuPinned(m, evt);

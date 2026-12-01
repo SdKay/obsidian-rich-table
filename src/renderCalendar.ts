@@ -1,4 +1,4 @@
-import { Menu, setIcon } from 'obsidian';
+import type { Host } from './host';
 import { t, calendarMoreEventsLabel } from './i18n';
 import type { TableModelV2, ColumnDefV2, ViewDefV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
@@ -102,6 +102,7 @@ interface CalEvent {
 }
 
 export interface RenderCalendarBoardOptions {
+	host: Host;
 	model: TableModelV2; // already sort/filter-ready — same model renderTable() would hand the table body
 	wrapper: HTMLElement;
 	root: HTMLElement; // the .bt-render-root — displayed-month bookkeeping lives on its dataset
@@ -119,7 +120,7 @@ export interface RenderCalendarBoardOptions {
  * renderTable() would otherwise hand to the plain table body.
  */
 export function renderCalendarBoard(opts: RenderCalendarBoardOptions): void {
-	const { model, wrapper, root, view, registry, edits, cacheKey } = opts;
+	const { host, model, wrapper, root, view, registry, edits, cacheKey } = opts;
 	const dateColId = view.calendar?.dateColId;
 	const dateCol = dateColId ? model.columns.find(c => c.id === dateColId) : undefined;
 	if (!dateColId || !dateCol || dateCol.type !== 'date') {
@@ -209,12 +210,12 @@ export function renderCalendarBoard(opts: RenderCalendarBoardOptions): void {
 	// write-back: navigating months doesn't change the model at all. ──
 	const nav = wrapper.createDiv({ cls: 'bt-cal-nav' });
 	const prevBtn = nav.createDiv({ cls: 'bt-ctrl-btn', attr: { 'aria-label': t('calendarPrevMonth') } });
-	setIcon(prevBtn, 'chevron-left');
+	host.icon(prevBtn, 'chevron-left');
 	const navLabel = nav.createDiv({ cls: 'bt-cal-nav-label' });
 	const todayBtn = nav.createDiv({ cls: 'bt-ctrl-btn', attr: { 'aria-label': t('calendarToday') } });
-	setIcon(todayBtn, 'calendar');
+	host.icon(todayBtn, 'calendar');
 	const nextBtn = nav.createDiv({ cls: 'bt-ctrl-btn', attr: { 'aria-label': t('calendarNextMonth') } });
-	setIcon(nextBtn, 'chevron-right');
+	host.icon(nextBtn, 'chevron-right');
 
 	const body = wrapper.createDiv({ cls: 'bt-cal-body' });
 
@@ -243,8 +244,8 @@ export function renderCalendarBoard(opts: RenderCalendarBoardOptions): void {
 				if (overflow > 0) {
 					const more = eventsEl.createDiv({ cls: 'bt-cal-more', text: calendarMoreEventsLabel(overflow) });
 					more.addEventListener('click', (evt: MouseEvent) => {
-						const menu = new Menu();
-						for (const ev of events.slice(MAX_EVENTS_PER_DAY)) menu.addItem(item => item.setTitle(ev.label));
+						const menu = host.menu();
+						for (const ev of events.slice(MAX_EVENTS_PER_DAY)) menu.addItem({ title: ev.label });
 						showMenuPinned(menu, evt);
 					});
 				}

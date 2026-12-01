@@ -1,4 +1,4 @@
-import type { Menu } from 'obsidian';
+import type { HostMenu } from './host';
 
 /**
  * Obsidian's native `Menu` and this plugin's own floating cell/filter panels
@@ -26,7 +26,7 @@ const onAllClosedListeners = new Set<() => void>();
  * keyboard navigation (renderer.ts) otherwise has no way to know a cell is
  * mid-interaction.
  */
-interface ActiveCellMenu { menu: Menu; row: number; col: number; }
+interface ActiveCellMenu { menu: HostMenu; row: number; col: number; }
 let activeCellMenu: ActiveCellMenu | null = null;
 
 export function isHoverPinned(): boolean {
@@ -67,7 +67,7 @@ export function onHoverUnpinned(fn: () => void): () => void {
  * value-picker menu (see getActiveCellMenu), so keyboard navigation can tell the
  * cell is mid-interaction and close the menu before moving on.
  */
-export function showMenuPinned(menu: Menu, evt: MouseEvent, cell?: { row: number; col: number }, onHide?: () => void): void {
+export function showMenuPinned(menu: HostMenu, evt: MouseEvent, cell?: { row: number; col: number }, onHide?: () => void): void {
 	const unpin = pinHover();
 	if (cell) activeCellMenu = { menu, row: cell.row, col: cell.col };
 	// A Menu keeps ONE hide callback: a second menu.onHide() replaces the first, so anything the

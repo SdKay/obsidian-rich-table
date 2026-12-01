@@ -1,4 +1,4 @@
-import { Notice } from 'obsidian';
+import type { Host } from './host';
 import type { TableModelV2 } from './model';
 import { t } from './i18n';
 import { formatRow, displayLen } from './serializer';
@@ -66,7 +66,7 @@ export function buildRangeHtml(model: TableModelV2, r1: number, r2: number, c1: 
  * The HTML side preserves merged cells (see buildRangeHtml); TSV has no concept of
  * a merge, so it stays a flat grid with the anchor's value repeated, as before.
  */
-export function copyRangeToClipboard(model: TableModelV2, r1: number, r2: number, c1: number, c2: number): void {
+export function copyRangeToClipboard(host: Host, model: TableModelV2, r1: number, r2: number, c1: number, c2: number): void {
 	const grid = buildRangeGrid(model, r1, r2, c1, c2);
 	const tsv  = grid.map(row => row.map(v => v.replace(/\t/g, ' ').replace(/\r?\n/g, ' ')).join('\t')).join('\n');
 	const html = buildRangeHtml(model, r1, r2, c1, c2);
@@ -76,7 +76,7 @@ export function copyRangeToClipboard(model: TableModelV2, r1: number, r2: number
 			'text/plain': new Blob([tsv], { type: 'text/plain' }),
 			'text/html':  new Blob([html], { type: 'text/html' }),
 		}),
-	]).catch(() => new Notice(t('copyFailed')));
+	]).catch(() => host.notify(t('copyFailed')));
 }
 
 /**
@@ -85,7 +85,7 @@ export function copyRangeToClipboard(model: TableModelV2, r1: number, r2: number
  * e.g. into a note or a chat box. Cell pipes are escaped and newlines become <br>
  * so the table stays valid on a single physical line per row.
  */
-export function copyRangeAsMarkdown(model: TableModelV2, r1: number, r2: number, c1: number, c2: number): void {
+export function copyRangeAsMarkdown(host: Host, model: TableModelV2, r1: number, r2: number, c1: number, c2: number): void {
 	const grid = buildRangeGrid(model, r1, r2, c1, c2).map(row =>
 		row.map(v => v.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>')));
 	const header = grid[0];
@@ -99,7 +99,7 @@ export function copyRangeAsMarkdown(model: TableModelV2, r1: number, r2: number,
 	];
 
 	void activeWindow.navigator.clipboard.writeText(lines.join('\n'))
-		.catch(() => new Notice(t('copyFailed')));
+		.catch(() => host.notify(t('copyFailed')));
 }
 
 /**

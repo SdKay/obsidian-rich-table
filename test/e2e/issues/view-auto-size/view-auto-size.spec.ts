@@ -29,8 +29,10 @@ test('unchecking Auto height pins the current rendered height', { tag: '@geometr
 
 test('with a manual size set, checking Auto clears it', async ({ page, renderFull }) => {
 	await renderFull(tableSource({ widths: [100, 100], rows: [{ 0: 'a' }], viewWidth: 300, viewHeight: 120 }));
+	// Choosing an item closes the menu, so each pick opens it again.
 	await openSettings(page);
 	await clickItem(page, 'Auto width');
+	await openSettings(page);
 	await clickItem(page, 'Auto height');
 	const ops = await page.evaluate(() => window.__btOps);
 	expect(ops).toContainEqual({ type: 'set-view-width', width: null });

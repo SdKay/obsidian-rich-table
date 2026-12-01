@@ -1,4 +1,4 @@
-import { App, Menu, setIcon } from 'obsidian';
+import type { App } from 'obsidian';
 import { t, sortActiveLabel, typeLabel, hiddenColsLabel } from './i18n';
 import type { ColumnDefV2, TableModelV2 } from './model';
 import { FORMULA_ERROR_CODES } from './formula';
@@ -297,7 +297,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 	if (col.type) {
 		textSpan.addClass('bt-th-typed');
 		const typeIcon = textSpan.createSpan({ cls: 'bt-th-type-icon' });
-		setIcon(typeIcon, 'tag');
+		host.icon(typeIcon, 'tag');
 		typeIcon.setAttribute('aria-label', typeLabel(col.type));
 		typeIcon.setAttribute('data-tooltip-position', 'top');
 	}
@@ -337,17 +337,18 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 			// fallback) lives on the column-selector strip's menu instead
 			// (renderSelectorStrips.ts), via set-col-align.
 			{ ...buildAlignCellOp(
+				host,
 				cellEffectiveStyle(model, 0, colIdx).align,
 				(align) => run({ type: 'set-align', target: `header.${col.id}`, align }),
 			), emits: ['set-align'] },
 			{ divider: true },
 			{ icon: 'copy', label: t('copyToExcel'),
-				action: () => copyRangeToClipboard(model, 0, 0, colIdx, colIdx) },
+				action: () => copyRangeToClipboard(host, model, 0, 0, colIdx, colIdx) },
 			{ icon: 'file-text', label: t('copyToMarkdown'),
-				action: () => copyRangeAsMarkdown(model, 0, 0, colIdx, colIdx) },
+				action: () => copyRangeAsMarkdown(host, model, 0, 0, colIdx, colIdx) },
 		], edits);
 		openCellPanel({
-			scope,
+			host, scope,
 			anchor: el,
 			els: [el],
 			styleTarget: `header.${col.id}`,
@@ -440,7 +441,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 			cls: 'bt-filter-btn' + (activeValues ? ' bt-filter-active' : ''),
 			attr: { 'aria-label': t('filterColumn'), 'data-tooltip-position': 'top' },
 		});
-		setIcon(filterBtn, 'filter');
+		host.icon(filterBtn, 'filter');
 		filterBtn.addEventListener('click', (e: MouseEvent) => {
 			e.stopPropagation();
 			e.preventDefault();
@@ -469,26 +470,17 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 				'data-tooltip-position': 'top',
 			},
 		});
-		setIcon(sortIndicatorBtn, dir === 'asc' ? 'arrow-up' : 'arrow-down');
+		host.icon(sortIndicatorBtn, dir === 'asc' ? 'arrow-up' : 'arrow-down');
 		sortIndicatorBtn.addEventListener('click', (e: MouseEvent) => {
 			e.stopPropagation();
 			e.preventDefault();
-			const menu = new Menu();
-			menu.addItem(item => {
-				item.setTitle(t('keepSortedAscending')).setIcon('arrow-up');
-				if (dir === 'asc') item.setChecked(true);
-				item.onClick(() => run({ type: 'set-sort', sort: { colId: col.id, dir: 'asc' } }));
-			});
-			menu.addItem(item => {
-				item.setTitle(t('keepSortedDescending')).setIcon('arrow-down');
-				if (dir === 'desc') item.setChecked(true);
-				item.onClick(() => run({ type: 'set-sort', sort: { colId: col.id, dir: 'desc' } }));
-			});
+			const menu = host.menu();
+			menu.addItem({ title: t('keepSortedAscending'), icon: 'arrow-up', checked: dir === 'asc',
+				onClick: () => run({ type: 'set-sort', sort: { colId: col.id, dir: 'asc' } }) });
+			menu.addItem({ title: t('keepSortedDescending'), icon: 'arrow-down', checked: dir === 'desc',
+				onClick: () => run({ type: 'set-sort', sort: { colId: col.id, dir: 'desc' } }) });
 			menu.addSeparator();
-			menu.addItem(item => {
-				item.setTitle(t('clearLiveSort')).setIcon('x');
-				item.onClick(() => run({ type: 'set-sort', sort: null }));
-			});
+			menu.addItem({ title: t('clearLiveSort'), icon: 'x', onClick: () => run({ type: 'set-sort', sort: null }) });
 			showMenuPinned(menu, e);
 		});
 	}
@@ -526,11 +518,11 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 	const trimmed = value.trim();
 	const editable = edits.can('set-cell-content');
 	const openPanel = (style: { showTextColor: boolean; showBoldItalic?: boolean }) =>
-		openDataCellPanel(el, rowIdx, colIdx, model, scope, edits, style);
+		openDataCellPanel(host, el, rowIdx, colIdx, model, scope, edits, style);
 
 	// Special type: date picker
 	if (col.type === 'date') {
-		renderDateCell(el, trimmed, rowIdx, colIdx, model, scope, edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate);
+		renderDateCell(host, el, trimmed, rowIdx, colIdx, model, scope, edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate);
 		return;
 	}
 
@@ -566,12 +558,12 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 			}
 
 			const openMenu = (evt: MouseEvent) => {
-				const menu = new Menu();
+				const menu = host.menu();
 				for (const opt of choiceType.options) {
-					menu.addItem(item => {
-						item.setTitle(opt.label ?? opt.value);
-						if (opt.value === trimmed) item.setChecked(true);
-						item.onClick(() => {
+					menu.addItem({
+						title: opt.label ?? opt.value,
+						checked: opt.value === trimmed,
+						onClick: () => {
 							pill.removeClass('bt-choice-unknown');
 							if (opt.color) pill.setCssProps({ '--bt-choice-bg': opt.color });
 							pill.setText(opt.label ?? opt.value);
@@ -581,11 +573,11 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 							// instead, right when a value that actually needs more room
 							// is picked. Never shrinks.
 							// Measured back off `el` itself (this cell's own click handler has
-						// no access to renderer.ts's closure-local `zoom`) — safe here
-						// since the cell the user just clicked is, by definition, laid
-						// out and visible.
-						if (edits.can('set-col-width')) growColForChoiceValue(el, col.id, pill, edits.run, measureZoomFactor(el));
-								});
+							// no access to renderer.ts's closure-local `zoom`) — safe here
+							// since the cell the user just clicked is, by definition, laid
+							// out and visible.
+							if (edits.can('set-col-width')) growColForChoiceValue(el, col.id, pill, edits.run, measureZoomFactor(el));
+						},
 					});
 				}
 				showMenuPinned(menu, evt, { row: rowIdx, col: colIdx });
@@ -777,6 +769,7 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 // ── Date cell ─────────────────────────────────────────────────────────────────
 
 function renderDateCell(
+	host: Host,
 	el: HTMLElement,
 	value: string,
 	rowIdx: number,
@@ -799,7 +792,7 @@ function renderDateCell(
 	}
 
 	const openDatePanel = () => {
-		if (!el.hasClass('bt-editing')) openDataCellPanel(el, rowIdx, colIdx, model, scope, edits, { showTextColor: true });
+		if (!el.hasClass('bt-editing')) openDataCellPanel(host, el, rowIdx, colIdx, model, scope, edits, { showTextColor: true });
 	};
 	const editable = edits.can('set-cell-content');
 
@@ -832,13 +825,14 @@ function renderDateCell(
 
 /** The panel for one data cell: what the table can do to it, and its style when the table can change that. */
 function openDataCellPanel(
+	host: Host,
 	el: HTMLElement, rowIdx: number, colIdx: number, model: TableModelV2, scope: Scope, edits: TableEdits,
 	style: { showTextColor: boolean; showBoldItalic?: boolean },
 ): void {
 	if (!edits.canAny(DATA_CELL_PANEL_OPS)) return;
 	const { sTarget, exactTarget, isMerge, rangeRule, applyStyle } = buildCellStyleContext(rowIdx, colIdx, model, edits.run);
 	openCellPanel({
-		scope,
+		host, scope,
 		anchor: el, els: [el],
 		styleTarget: sTarget,
 		existingStyle: cellEffectiveStyle(model, rowIdx, colIdx),
@@ -847,7 +841,7 @@ function openDataCellPanel(
 		showTextColor: style.showTextColor || isMerge || !!rangeRule,
 		showBoldItalic: style.showBoldItalic,
 		styleEditable: edits.canAny(['set-cell-style', 'set-range-style', 'split-range-style']),
-		cellOps: dataCellOps(rowIdx, colIdx, model, edits),
+		cellOps: dataCellOps(host, rowIdx, colIdx, model, edits),
 		onApplyStyle: applyStyle,
 	});
 }

@@ -3,8 +3,9 @@
  * and the row number. They select whole rows and columns, offer the operations for a selection, resize columns and
  * rows, and drag rows and columns (and summary rows) to a new place.
  */
-import { Menu, Notice, setIcon } from 'obsidian';
+
 import type { AggType, TableModelV2 } from './model';
+import type { Host, Scope } from './host';
 import { aggLabel, deleteColsLabel, deleteRowsLabel, hideColsLabel, hideRowsLabel, t } from './i18n';
 import { canFreezeCols, canFreezeRows } from './operations';
 import { activeAggTypes } from './renderAggregate';
@@ -26,7 +27,6 @@ import type { TableEdits, TableOpType } from './tableEdits';
 import { sameRowGeometry, stripsToRebuild, type RowGeometry, type StripAxis } from './stripRebuildPlan';
 import type { LayoutSync } from './layoutSync';
 import { columnWraps } from './wrap';
-import type { Scope } from './host';
 
 /** Every operation the strips can lead to; they are drawn when the table can do one of them. */
 export const SELECTOR_STRIP_OPS: readonly TableOpType[] = [
@@ -36,6 +36,7 @@ export const SELECTOR_STRIP_OPS: readonly TableOpType[] = [
 ];
 
 export interface RenderSelectorStripsContext {
+	host: Host;
 	model: TableModelV2;
 	getRegistry: () => ChoiceRegistry;
 	scope: Scope;
@@ -57,7 +58,7 @@ export interface RenderSelectorStripsContext {
 }
 
 export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
-	const { model, getRegistry, scope, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, reserveLeftPad, clearSel, autoFillOp, thead, tbody } = ctx;
+	const { host, model, getRegistry, scope, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, reserveLeftPad, clearSel, autoFillOp, thead, tbody } = ctx;
 	const TOP_STRIP_PAD = ctx.topStripPad;
 	// Drop-indicator helper shared by the strips' Ctrl/Cmd+drag
 	// reorder below — clears whatever the last drag frame drew before the next
@@ -301,15 +302,12 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 					// always in the track.
 					const cell = rowTrack.createDiv({ cls: 'bt-sel-cell bt-sel-agg-cell', attr: { 'aria-label': t('dragReorderAgg') } });
 					cell.dataset.aggIdx = agg;
-					setIcon(cell, 'sigma');
+					host.icon(cell, 'sigma');
 					cell.setCssProps({ '--rt': `${rowTop}px`, '--rh': `${rowH}px` });
 					if (edits.can('clear-aggregate')) cell.addEventListener('click', (e: MouseEvent) => {
 						e.stopPropagation();
-						const m = new Menu();
-						m.addItem(item => {
-							item.setTitle(t('clearAggregate')).setIcon('trash');
-							item.onClick(() => void onStructuralOp({ type: 'clear-aggregate', agg }));
-						});
+						const m = host.menu();
+						m.addItem({ title: t('clearAggregate'), icon: 'trash', onClick: () => void onStructuralOp({ type: 'clear-aggregate', agg }) });
 						showMenuPinned(m, e);
 					});
 					if (reorderAggFrom === agg) cell.addClass('bt-dragging');
@@ -735,12 +733,12 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 			const copyOps: CellOpEntry[] = [
 				{ icon: 'copy', label: t('copyToExcel'),
 					action: () => axis === 'col'
-						? copyRangeToClipboard(model, 0, model.rows.length, lo, hi)
-						: copyRangeToClipboard(model, lo, hi, 0, model.columns.length - 1) },
+						? copyRangeToClipboard(host, model, 0, model.rows.length, lo, hi)
+						: copyRangeToClipboard(host, model, lo, hi, 0, model.columns.length - 1) },
 				{ icon: 'file-text', label: t('copyToMarkdown'),
 					action: () => axis === 'col'
-						? copyRangeAsMarkdown(model, 0, model.rows.length, lo, hi)
-						: copyRangeAsMarkdown(model, lo, hi, 0, model.columns.length - 1) },
+						? copyRangeAsMarkdown(host, model, 0, model.rows.length, lo, hi)
+						: copyRangeAsMarkdown(host, model, lo, hi, 0, model.columns.length - 1) },
 			];
 			// Sort — single column only (the model supports one sort key), and not
 			// while a row-spanning merge exists (see hasRowSpanningMerge). Two modes:
@@ -783,13 +781,13 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 					{ emits: ['toggle-aggregate'], icon: 'sigma',  label: mark('sum') + t('aggSum'), action: () => toggle('sum') },
 					{ emits: ['toggle-aggregate'], icon: 'divide', label: mark('avg') + t('aggAvg'), action: () => toggle('avg') },
 					{ emits: ['toggle-aggregate'], icon: 'chevron-right', label: t('aggMore'), action: (evt: MouseEvent) => {
-						const moreMenu = new Menu();
+						const moreMenu = host.menu();
 						(['min', 'max', 'count'] as AggType[]).forEach(agg => {
-							moreMenu.addItem(item => {
-								item.setTitle(aggLabel(agg));
-								item.setIcon(agg === 'min' ? 'move-down' : agg === 'max' ? 'move-up' : 'hash');
-								if (active.has(agg)) item.setChecked(true);
-								item.onClick(() => toggle(agg));
+							moreMenu.addItem({
+								title: aggLabel(agg),
+								icon: agg === 'min' ? 'move-down' : agg === 'max' ? 'move-up' : 'hash',
+								checked: active.has(agg),
+								onClick: () => toggle(agg),
 							});
 						});
 						showMenuPinned(moreMenu, evt);
@@ -817,7 +815,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 				{ emits: ['set-freeze-cols'], icon: 'pin', label: t('freezeUpToCol'),
 					action: () => {
 						const count = hi + 1;
-						if (!canFreezeCols(model, count)) { new Notice(t('freezeBlockedByMerge')); return; }
+						if (!canFreezeCols(model, count)) { host.notify(t('freezeBlockedByMerge')); return; }
 						void onStructuralOp({ type: 'set-freeze-cols', count });
 					} },
 				...(model.freezeCols !== undefined ? [{ emits: ['set-freeze-cols'], icon: 'pin-off', label: t('unfreezeCols'),
@@ -827,7 +825,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 				{ emits: ['set-freeze-rows'], icon: 'pin', label: lo === 0 && hi === 0 ? t('freezeHeaderOnly') : t('freezeUpToRow'),
 					action: () => {
 						const count = lo === 0 && hi === 0 ? 0 : hi;
-						if (!canFreezeRows(model, count)) { new Notice(t('freezeBlockedByMerge')); return; }
+						if (!canFreezeRows(model, count)) { host.notify(t('freezeBlockedByMerge')); return; }
 						void onStructuralOp({ type: 'set-freeze-rows', count });
 					} },
 				...(model.freezeRows !== undefined ? [{ emits: ['set-freeze-rows'], icon: 'pin-off', label: t('unfreezeRows'),
@@ -852,7 +850,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 				// ones added later (applyColStyle/resolveStylesV2's fallback), unlike
 				// the header cell's own align (renderCell.ts) or a data cell/range's
 				// own align, which only override this default for their own scope.
-				{ ...buildAlignCellOp(model.columns[lo]?.align, (align) => {
+				{ ...buildAlignCellOp(host, model.columns[lo]?.align, (align) => {
 					for (let ci = lo; ci <= hi; ci++) {
 						const id = colId(model, ci);
 						if (id) void onStructuralOp({ type: 'set-col-align', colId: id, align });
@@ -903,7 +901,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 			rebuild(); // re-render strip cells with is-sel, keep table highlights
 
 			selectorPanel = openCellPanel({
-				scope,
+				host, scope,
 				anchor, els,
 				styleTarget: target,
 				existingStyle: existing,
@@ -956,7 +954,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 			if (blocker === 'header') return false;
 			e.stopPropagation(); e.preventDefault();
 			wrap.setPointerCapture(e.pointerId);
-			const onHold = blocker ? () => new Notice(t(`reorderBlocked_${blocker}`)) : beginLift;
+			const onHold = blocker ? () => host.notify(t(`reorderBlocked_${blocker}`)) : beginLift;
 			pressed = { axis, idx, lo, hi, evt: e, wrap, timer: window.setTimeout(onHold, LONG_PRESS_MS) };
 			return true;
 		};

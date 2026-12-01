@@ -3,7 +3,6 @@
  * The keys are taken only while this table has a Selected cell, so a table the user has not clicked into never
  * swallows a keystroke meant for the note.
  */
-import { Notice } from 'obsidian';
 import type { TableModelV2 } from './model';
 import type { CellChangeHandler } from './renderTypes';
 import type { TableEdits } from './tableEdits';
@@ -13,9 +12,10 @@ import { triggerPrimaryAction } from './renderCell';
 import { parseHtmlTableWithMerges, parseMarkdownPipeTable } from './renderClipboard';
 import { colId, resolveCellValue, rowId } from './renderGridHelpers';
 import { getActiveCellMenu } from './renderHoverPin';
-import type { Scope } from './host';
+import type { Host, Scope } from './host';
 
 export interface RenderKeyboardContext {
+	host: Host;
 	model: TableModelV2;
 	scope: Scope;
 	edits: TableEdits;
@@ -28,7 +28,7 @@ export interface RenderKeyboardContext {
 }
 
 export function renderKeyboard(ctx: RenderKeyboardContext): void {
-	const { model, scope, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell } = ctx;
+	const { host, model, scope, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell } = ctx;
 	// ── Keyboard cell navigation, Selected state (see cellNav.ts) ────────────
 	// Registered on the document, but gated on this table having exactly one
 	// Selected cell — so a table the user hasn't clicked into never swallows a
@@ -53,7 +53,7 @@ export function renderKeyboard(ctx: RenderKeyboardContext): void {
 				if (item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
 			}
 		} catch {
-			new Notice(t('pasteFailed'));
+			host.notify(t('pasteFailed'));
 			return;
 		}
 		const parsed = /<table[\s>]/i.test(html) ? parseHtmlTableWithMerges(html) : null;

@@ -1,4 +1,4 @@
-import { Menu, setIcon } from 'obsidian';
+import type { Host, HostMenu } from './host';
 import { t } from './i18n';
 import type { TableModelV2, ViewDefV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
@@ -38,18 +38,18 @@ export function viewDisplayName(model: TableModelV2, view: ViewDefV2): string {
 /** What the views switcher can emit; it is offered when any of them can be done. */
 export const VIEW_SWITCHER_OPS: readonly TableOpType[] = ['set-active-view', 'create-view', 'delete-view'];
 
-export function buildViewSwitcherMenu(model: TableModelV2, registry: ChoiceRegistry, edits: TableEdits): Menu {
-	const menu = new Menu();
-	if (edits.can('set-active-view')) menu.addItem(item => {
-		item.setTitle(t('defaultTableView'));
-		if (!model.activeViewId) item.setChecked(true);
-		item.onClick(() => edits.run({ type: 'set-active-view', viewId: null }));
+export function buildViewSwitcherMenu(host: Host, model: TableModelV2, registry: ChoiceRegistry, edits: TableEdits): HostMenu {
+	const menu = host.menu();
+	if (edits.can('set-active-view')) menu.addItem({
+		title: t('defaultTableView'),
+		checked: !model.activeViewId,
+		onClick: () => edits.run({ type: 'set-active-view', viewId: null }),
 	});
 	if (edits.can('set-active-view')) for (const view of model.views ?? []) {
-		menu.addItem(item => {
-			item.setTitle(viewDisplayName(model, view));
-			if (model.activeViewId === view.id) item.setChecked(true);
-			item.onClick(() => edits.run({ type: 'set-active-view', viewId: view.id }));
+		menu.addItem({
+			title: viewDisplayName(model, view),
+			checked: model.activeViewId === view.id,
+			onClick: () => edits.run({ type: 'set-active-view', viewId: view.id }),
 		});
 	}
 
@@ -72,38 +72,39 @@ export function buildViewSwitcherMenu(model: TableModelV2, registry: ChoiceRegis
 
 	if (eligibleKanban.length > 0 || eligibleCalendar.length > 0) menu.addSeparator();
 	for (const col of eligibleKanban) {
-		menu.addItem(item => {
-			item.setTitle(`${t('newKanbanView')} ${col.name}`);
-			item.setIcon('layout-grid');
-			item.onClick(() => edits.run({
+		menu.addItem({
+			title: `${t('newKanbanView')} ${col.name}`,
+			icon: 'layout-grid',
+			onClick: () => edits.run({
 				// name omitted — let it follow the column header automatically.
 				type: 'create-view', viewType: 'kanban', groupByColId: col.id,
-			}));
+			}),
 		});
 	}
 	for (const col of eligibleCalendar) {
-		menu.addItem(item => {
-			item.setTitle(`${t('newCalendarView')} ${col.name}`);
-			item.setIcon('calendar-days');
-			item.onClick(() => edits.run({
+		menu.addItem({
+			title: `${t('newCalendarView')} ${col.name}`,
+			icon: 'calendar-days',
+			onClick: () => edits.run({
 				type: 'create-view', viewType: 'calendar', dateColId: col.id,
-			}));
+			}),
 		});
 	}
 
 	const active = model.activeViewId ? model.views?.find(v => v.id === model.activeViewId) : undefined;
 	if (active && edits.can('delete-view')) {
 		menu.addSeparator();
-		menu.addItem(item => {
-			item.setTitle(t('deleteView'));
-			item.setIcon('trash');
-			item.onClick(() => edits.run({ type: 'delete-view', viewId: active.id }));
+		menu.addItem({
+			title: t('deleteView'),
+			icon: 'trash',
+			onClick: () => edits.run({ type: 'delete-view', viewId: active.id }),
 		});
 	}
 	return menu;
 }
 
 export interface RenderViewToolbarOptions {
+	host: Host;
 	root: HTMLElement;
 	model: TableModelV2;
 	registry: ChoiceRegistry;
@@ -127,7 +128,7 @@ export interface RenderViewToolbarOptions {
  * append them into `main` before rendering its board.
  */
 export function renderViewToolbar(opts: RenderViewToolbarOptions): HTMLElement {
-	const { root, model, registry, edits, activeView } = opts;
+	const { host, root, model, registry, edits, activeView } = opts;
 	const layout = root.createDiv({ cls: 'bt-view-layout' });
 
 	if (edits.canAny(['toggle-lock', 'create-sheet', ...VIEW_SWITCHER_OPS])) {
@@ -138,7 +139,7 @@ export function renderViewToolbar(opts: RenderViewToolbarOptions): HTMLElement {
 				cls: 'bt-ctrl-btn' + (model.locked ? ' is-locked' : ''),
 				attr: { 'aria-label': model.locked ? t('unlockTable') : t('lockTable') },
 			});
-			setIcon(lockBtn, model.locked ? 'lock' : 'lock-open');
+			host.icon(lockBtn, model.locked ? 'lock' : 'lock-open');
 			lockBtn.addEventListener('click', () => edits.run({ type: 'toggle-lock' }));
 		}
 
@@ -148,19 +149,19 @@ export function renderViewToolbar(opts: RenderViewToolbarOptions): HTMLElement {
 			// common next action from here — worth its own one-click button rather
 			// than making it "open the views menu, then find and click Table" every time.
 			const backBtn = icons.createDiv({ cls: 'bt-ctrl-btn', attr: { 'aria-label': t('defaultTableView') } });
-			setIcon(backBtn, 'table');
+			host.icon(backBtn, 'table');
 			backBtn.addEventListener('click', () => edits.run({ type: 'set-active-view', viewId: null }));
 		}
 		if (edits.canAny(VIEW_SWITCHER_OPS)) {
 			const viewsBtn = icons.createDiv({ cls: 'bt-ctrl-btn', attr: { 'aria-label': t('views') } });
-			setIcon(viewsBtn, 'layout-grid');
+			host.icon(viewsBtn, 'layout-grid');
 			viewsBtn.addEventListener('click', (evt: MouseEvent) =>
-				showMenuPinned(buildViewSwitcherMenu(model, registry, edits), evt));
+				showMenuPinned(buildViewSwitcherMenu(host, model, registry, edits), evt));
 		}
 
 		if (edits.can('create-sheet')) {
 			const addSheetBtn = icons.createDiv({ cls: 'bt-ctrl-btn', attr: { 'aria-label': t('newSheet') } });
-			setIcon(addSheetBtn, 'copy-plus');
+			host.icon(addSheetBtn, 'copy-plus');
 			addSheetBtn.addEventListener('click', () => edits.run({ type: 'create-sheet' }));
 		}
 	}
