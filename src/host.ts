@@ -7,7 +7,10 @@
  * has gone, and the renderer cannot work if it does not.
  */
 
-/** Hands the renderer a way to end what it started: when the table is rebuilt or removed, everything registered goes. */
+/**
+ * What ends with one table. A table is drawn many times, in many places, and each drawing has its own scope, so it is
+ * given alongside the host and never part of it.
+ */
 export interface Scope {
 	/** Runs `cleanup` when the scope ends. The renderer relies on it: a listener left on the document outlives its table. */
 	register(cleanup: () => void): void;
@@ -20,7 +23,8 @@ export interface MenuItemSpec {
 	/** A Lucide icon name; one the host does not know is left blank, not an error. */
 	icon?: string;
 	checked?: boolean;
-	onClick: () => void;
+	/** Absent for an entry that only shows something; choosing it still closes the menu. */
+	onClick?: () => void;
 }
 
 /**
@@ -44,26 +48,27 @@ export interface HostMenu {
 /** Where a click on a link asks to open its target. A click with no modifier is `current`. */
 export type OpenTarget = 'current' | 'tab' | 'split' | 'window';
 
+/**
+ * What the program the renderer runs in provides. It holds nothing that belongs to one table, so one host serves every
+ * table drawn in it; what is per table is the `Scope`, passed next to it.
+ */
 export interface Host {
 	/** A new menu. */
 	menu(): HostMenu;
 	/** Shows a short message to the user. No result, nothing to close. */
 	notify(text: string): void;
 	/**
-	 * Draws `markdown` into `el` the way the host draws a note. What it makes must carry the classes and attributes the
-	 * renderer looks for in it: `a.internal-link`, `a.external-link`, `data-href` and `input.task-list-item-checkbox`.
-	 * Syntax the host does not draw may come out as the text it was written as.
+	 * Draws `markdown` into `el` the way the host draws a note, for as long as `scope` lasts. What it makes must carry the
+	 * classes and attributes the renderer looks for in it: `a.internal-link`, `a.external-link`, `data-href` and
+	 * `input.task-list-item-checkbox`. Syntax the host does not draw may come out as the text it was written as.
 	 */
 	renderMarkdown(markdown: string, el: HTMLElement, sourcePath: string, scope: Scope): Promise<void>;
 	/** Puts the icon `name` (a Lucide name) into `el`. */
 	icon(el: HTMLElement, name: string): void;
-	/** The language code of the interface. One the dictionaries lack falls back to English, in the renderer. */
-	language(): string;
-	/** What ends with the table. */
-	scope: Scope;
 
 	/** Where a click with these modifiers asks to open. Without it every open is `current`. */
 	openTarget?(evt: MouseEvent): OpenTarget;
 	/** Puts text on the clipboard. Without it the renderer uses `navigator.clipboard`. */
 	copyText?(text: string): Promise<void>;
 }
+

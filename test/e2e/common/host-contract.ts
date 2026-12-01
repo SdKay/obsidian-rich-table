@@ -5,17 +5,17 @@
  *
  * `driver` is how a test acts on what a host shows, since a real host draws a menu and a test cannot click on it:
  * `choose(menu, title)` picks an item as a user would, `dismiss(menu)` closes it as a click outside would, and
- * `endScope(host)` ends what the host's scope holds, as removing the table does.
+ * `endScope(scope)` ends what a scope holds, as removing the table does.
  */
-import type { Host, HostMenu } from '../../../src/host';
+import type { Host, HostMenu, Scope } from '../../../src/host';
 
 export interface HostDriver {
 	choose(menu: HostMenu, title: string): boolean;
 	dismiss(menu: HostMenu): void;
-	endScope(host: Host): void;
+	endScope(scope: Scope): void;
 }
 
-export function contract(host: Host, driver: HostDriver): string[] {
+export function contract(host: Host, driver: HostDriver, makeScope: () => Scope): string[] {
 	const failures: string[] = [];
 	const check = (name: string, ok: boolean) => { if (!ok) failures.push(name); };
 	const evt = new MouseEvent('contextmenu');
@@ -58,6 +58,16 @@ export function contract(host: Host, driver: HostDriver): string[] {
 		check('hide() on a closed menu does not report hiding again', hidden === 1);
 	}
 
+	// An entry that only shows something closes the menu too.
+	{
+		let hidden = 0;
+		const menu = host.menu().addItem({ title: 'shown' });
+		menu.onHide(() => { hidden++; });
+		menu.showAtMouseEvent(evt);
+		driver.choose(menu, 'shown');
+		check('choosing an entry with no onClick closes the menu', hidden === 1);
+	}
+
 	// An item that is checked and one with an icon the host does not know are accepted.
 	{
 		let threw = false;
@@ -75,16 +85,16 @@ export function contract(host: Host, driver: HostDriver): string[] {
 	// The scope runs what was registered when it ends, and a listener it added goes with it.
 	{
 		let ran = 0, heard = 0;
-		host.scope.register(() => { ran++; });
-		host.scope.registerDomEvent(document, 'keydown', () => { heard++; });
+		const scope = makeScope();
+		scope.register(() => { ran++; });
+		scope.registerDomEvent(document, 'keydown', () => { heard++; });
 		document.dispatchEvent(new KeyboardEvent('keydown'));
 		check('a listener added through the scope hears the document', heard === 1);
-		driver.endScope(host);
+		driver.endScope(scope);
 		check('ending the scope runs what was registered', ran === 1);
 		document.dispatchEvent(new KeyboardEvent('keydown'));
 		check('ending the scope removes the listener', heard === 1);
 	}
 
-	check('language() is a non-empty code', typeof host.language() === 'string' && host.language().length > 0);
 	return failures;
 }
