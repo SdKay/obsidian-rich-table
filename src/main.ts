@@ -1,4 +1,4 @@
-import { Component, Editor, MarkdownView, Plugin, getLanguage, parseYaml, stringifyYaml } from 'obsidian';
+import { Component, Editor, MarkdownView, Notice, Plugin, getLanguage, parseYaml, stringifyYaml } from 'obsidian';
 import { TaskSource } from './tasks/taskSource';
 import { XlsxFileView, XLSX_VIEW_TYPE } from './xlsxFileView';
 import { enableXlsxView, disableXlsxView, type ViewRegistryLike } from './xlsxViewRegistration';
@@ -24,6 +24,7 @@ import type { RichSearchHostApi, RichSearchProvider } from './richSearchApi';
 import { createBlockExportProvider } from './blockExportProvider';
 import type { BlockExportProvider } from './blockExportApi';
 import { SearchPanelFollower } from './searchPanel';
+import { SELF_CHECK_MARKER, runHostSelfCheck, selfCheckReport } from './hostSelfCheck';
 export default class BetterTablePlugin extends Plugin {
 	settings!: BetterTableSettings;
 	choiceRegistry!: ChoiceRegistry;
@@ -156,6 +157,24 @@ export default class BetterTablePlugin extends Plugin {
 			id: 'show-changelog',
 			name: t('showChangelogCommand'),
 			callback: () => new ChangelogModal(this.app).open(),
+		});
+		void this.registerHostSelfCheck();
+	}
+
+	/** A developer's command, there only when the plugin's folder holds the marker file; the result goes to a note in tmp/. */
+	private async registerHostSelfCheck(): Promise<void> {
+		const dir = this.manifest.dir;
+		if (!dir || !(await this.app.vault.adapter.exists(`${dir}/${SELF_CHECK_MARKER}`))) return;
+		this.addCommand({
+			id: 'dev-host-check',
+			name: 'Check the host contract (development)',
+			callback: async () => {
+				const failures = await runHostSelfCheck(this.app);
+				const path = 'tmp/rich-table-host-check.md';
+				if (!(await this.app.vault.adapter.exists('tmp'))) await this.app.vault.adapter.mkdir('tmp');
+				await this.app.vault.adapter.write(path, selfCheckReport(this.manifest.version, failures));
+				new Notice(failures.length === 0 ? 'Host check: all passed' : `Host check: ${failures.length} failed, see ${path}`);
+			},
 		});
 	}
 

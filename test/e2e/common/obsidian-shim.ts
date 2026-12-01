@@ -120,10 +120,17 @@ export class MarkdownRenderChild extends Component {
 /** A `[[target|label]]` becomes the link and a `$formula$` the math span Obsidian draws for them; the rest stays text. */
 function appendWithLinks(p: HTMLElement, text: string): void {
 	let at = 0;
-	for (const m of text.matchAll(/\$(?!\s)([^$\n]*[^$\s\\])\$|\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g)) {
+	for (const m of text.matchAll(/\$(?!\s)([^$\n]*[^$\s\\])\$|\[\[([^\]|]+)(?:\|([^\]]*))?\]\]|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g)) {
 		if (m.index > at) appendLines(p, text.slice(at, m.index));
 		at = m.index + m[0].length;
 		if (m[1] !== undefined) { p.createSpan({ cls: 'math math-inline is-loaded', text: m[1] }); continue; }
+		if (m[5] !== undefined) {
+			// A web link, as Obsidian draws it: the page itself never navigates to it.
+			const a = p.createEl('a', { cls: 'external-link', text: m[4]! });
+			a.setAttribute('href', m[5]);
+			a.addEventListener('click', e => e.preventDefault());
+			continue;
+		}
 		const a = p.createEl('a', { cls: 'internal-link', text: m[3] ?? m[2]! });
 		a.setAttribute('data-href', m[2]!);
 		a.setAttribute('href', m[2]!);

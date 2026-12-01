@@ -7,7 +7,7 @@
  * `choose(menu, title)` picks an item as a user would, `dismiss(menu)` closes it as a click outside would, and
  * `endScope(scope)` ends what a scope holds, as removing the table does.
  */
-import type { Host, HostMenu, Scope } from '../../../src/host';
+import type { Host, HostMenu, OpenTarget, Scope } from './host';
 
 export interface HostDriver {
 	choose(menu: HostMenu, title: string): boolean;
@@ -15,7 +15,7 @@ export interface HostDriver {
 	endScope(scope: Scope): void;
 }
 
-export function contract(host: Host, driver: HostDriver, makeScope: () => Scope): string[] {
+export async function contract(host: Host, driver: HostDriver, makeScope: () => Scope): Promise<string[]> {
 	const failures: string[] = [];
 	const check = (name: string, ok: boolean) => { if (!ok) failures.push(name); };
 	const evt = new MouseEvent('contextmenu');
@@ -77,9 +77,34 @@ export function contract(host: Host, driver: HostDriver, makeScope: () => Scope)
 
 	// Icons and markdown land in the element they are given.
 	{
-		const el = document.createElement('span');
+		const el = createSpan();
 		host.icon(el, 'plus');
 		check('icon() puts something in the element', el.childNodes.length > 0 || el.dataset.icon !== undefined);
+	}
+
+	// What markdown is drawn as carries the classes and attributes the renderer looks for, one construct at a time.
+	{
+		const draw = async (markdown: string): Promise<HTMLElement | null> => {
+			const el = createDiv();
+			const scope = makeScope();
+			try { await host.renderMarkdown(markdown, el, 'contract.md', scope); } catch { return null; }
+			finally { driver.endScope(scope); }
+			return el;
+		};
+		const link = await draw('see [[Note]]');
+		check('renderMarkdown draws without failing', link !== null);
+		check('renderMarkdown draws a [[link]] as a.internal-link with its data-href', !!link?.querySelector('a.internal-link[data-href="Note"]'));
+		check('renderMarkdown draws a web link as a.external-link', !!(await draw('see [out](https://example.com)'))?.querySelector('a.external-link'));
+		check('renderMarkdown draws a task as input.task-list-item-checkbox', !!(await draw('- [ ] task'))?.querySelector('input.task-list-item-checkbox'));
+	}
+
+	// Where a click opens follows the modifiers, when the host says.
+	if (host.openTarget) {
+		const target = (init: MouseEventInit): OpenTarget => host.openTarget!(new MouseEvent('click', init));
+		check('a plain click opens in the current pane', target({}) === 'current');
+		check('Ctrl/Cmd opens a tab', target({ ctrlKey: true }) === 'tab' || target({ metaKey: true }) === 'tab');
+		check('Ctrl+Alt opens a split', target({ ctrlKey: true, altKey: true }) === 'split' || target({ metaKey: true, altKey: true }) === 'split');
+		check('Ctrl+Alt+Shift opens a window', target({ ctrlKey: true, altKey: true, shiftKey: true }) === 'window' || target({ metaKey: true, altKey: true, shiftKey: true }) === 'window');
 	}
 
 	// The scope runs what was registered when it ends, and a listener it added goes with it.

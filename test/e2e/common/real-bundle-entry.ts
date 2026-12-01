@@ -68,4 +68,4 @@ export { exportCss } from '../../../src/blockExportProvider';
 
 // A Host built on the shim, and the checks every Host must pass: the contract is run in the page against it.
 export { shimHost, shimMenu, shimScope } from './shim-host';
-export { contract as hostContract } from './host-contract';
+export { contract as hostContract } from '../../../src/hostContract';
