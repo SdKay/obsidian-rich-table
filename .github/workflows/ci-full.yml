@@ -26,9 +26,12 @@ jobs:
       # The build also regenerates what the tests read (themes, templates, the export stylesheet).
       - run: npm run build
       - run: npm run changelog:check
+      # The steps below run even when the one above failed, so a run reports every failure at once.
       - run: npm test
+        if: ${{ !cancelled() }}
       # The package as a user installs it: built, packed, put in an empty project and used.
       - run: npm run test:package
+        if: ${{ !cancelled() }}
 
   e2e:
     name: Browser tests
