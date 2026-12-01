@@ -90,14 +90,14 @@ function parseTasksSource(raw: unknown): { query: string; groups?: boolean } | u
 	if (typeof raw !== 'object' || raw === null) return undefined;
 	const v = raw as Record<string, unknown>;
 	// An empty query is a real one: it finds every task.
-	return typeof v.query === 'string' ? { query: v.query, ...(v.groups === true ? { groups: true } : {}) } : undefined;
+	return typeof v.query === 'string' ? withExtra({ query: v.query, ...(v.groups === true ? { groups: true } : {}) }, v, KNOWN_KEYS.tasks) : undefined;
 }
 
 function parseXlsxSource(raw: unknown): { path: string; sheet?: string } | undefined {
 	if (typeof raw !== 'object' || raw === null) return undefined;
 	const v = raw as Record<string, unknown>;
 	if (typeof v.path !== 'string' || v.path === '') return undefined;
-	return { path: v.path, ...(typeof v.sheet === 'string' ? { sheet: v.sheet } : {}) };
+	return withExtra({ path: v.path, ...(typeof v.sheet === 'string' ? { sheet: v.sheet } : {}) }, v, KNOWN_KEYS.xlsxSource);
 }
 
 /**
@@ -273,7 +273,18 @@ export const KNOWN_KEYS = {
 	merge: ['anchor', 'end'],
 	style: ['target', 'bg', 'color', 'bold', 'italic', 'size', 'align'],
 	view: ['id', 'type', 'name', 'kanban', 'calendar'],
+	sort: ['colId', 'dir'],
+	tasks: ['query', 'groups'],
+	xlsxSource: ['path', 'sheet'],
+	kanban: ['groupByColId'],
+	calendar: ['dateColId'],
 } as const;
+
+/** `target` with what this build did not read from `raw` kept on it as `extra`. */
+function withExtra<T extends object>(target: T, raw: Record<string, unknown>, known: readonly string[]): T & { extra?: Record<string, unknown> } {
+	const extra = leftover(raw, known);
+	return extra ? { ...target, extra } : target;
+}
 
 function parseColumns(raw: unknown): ColumnDefV2[] {
 	if (!Array.isArray(raw)) return [];
@@ -364,12 +375,13 @@ function parseFooter(raw: unknown): string | string[] {
 	return String(raw);
 }
 
-function parseSort(raw: unknown): { colId: string; dir: 'asc' | 'desc' } | null {
+function parseSort(raw: unknown): TableModelV2['sort'] | null {
 	if (typeof raw !== 'object' || raw === null) return null;
 	const s = raw as Record<string, unknown>;
 	if (typeof s.colId !== 'string') return null;
 	if (s.dir !== 'asc' && s.dir !== 'desc') return null;
-	return { colId: s.colId, dir: s.dir };
+	const sort: { colId: string; dir: 'asc' | 'desc' } = { colId: s.colId, dir: s.dir };
+	return withExtra(sort, s, KNOWN_KEYS.sort);
 }
 
 function parseAggregate(raw: unknown): AggType[] {
@@ -414,12 +426,12 @@ function parseViews(raw: unknown): ViewDefV2[] {
 		// header at render time (see ViewDefV2's doc comment, model.ts).
 		if (typeof v.name === 'string') view.name = v.name;
 		if (v.type === 'kanban' && typeof v.kanban === 'object' && v.kanban !== null) {
-			const groupByColId = (v.kanban as Record<string, unknown>).groupByColId;
-			if (typeof groupByColId === 'string') view.kanban = { groupByColId };
+			const k = v.kanban as Record<string, unknown>;
+			if (typeof k.groupByColId === 'string') view.kanban = withExtra({ groupByColId: k.groupByColId }, k, KNOWN_KEYS.kanban);
 		}
 		if (v.type === 'calendar' && typeof v.calendar === 'object' && v.calendar !== null) {
-			const dateColId = (v.calendar as Record<string, unknown>).dateColId;
-			if (typeof dateColId === 'string') view.calendar = { dateColId };
+			const c = v.calendar as Record<string, unknown>;
+			if (typeof c.dateColId === 'string') view.calendar = withExtra({ dateColId: c.dateColId }, c, KNOWN_KEYS.calendar);
 		}
 		const extra = leftover(v, KNOWN_KEYS.view);
 		if (extra) view.extra = extra;

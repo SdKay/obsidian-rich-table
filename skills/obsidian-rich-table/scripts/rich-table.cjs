@@ -8272,7 +8272,7 @@ function applyStructuralOpV2(model, op) {
       else model.zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, op.percent)));
       break;
     case "set-sort":
-      if (op.sort) model.sort = op.sort;
+      if (op.sort) model.sort = model.sort?.extra ? { ...op.sort, extra: model.sort.extra } : op.sort;
       else delete model.sort;
       break;
     case "reorder-rows": {
@@ -8322,12 +8322,12 @@ function applyStructuralOpV2(model, op) {
     }
     case "set-view-group": {
       const view = model.views?.find((v) => v.id === op.viewId);
-      if (view && view.type === "kanban") view.kanban = { groupByColId: op.groupByColId };
+      if (view && view.type === "kanban") view.kanban = { ...view.kanban, groupByColId: op.groupByColId };
       break;
     }
     case "set-view-date-col": {
       const view = model.views?.find((v) => v.id === op.viewId);
-      if (view && view.type === "calendar") view.calendar = { dateColId: op.dateColId };
+      if (view && view.type === "calendar") view.calendar = { ...view.calendar, dateColId: op.dateColId };
       break;
     }
     case "set-active-view": {
@@ -9170,13 +9170,13 @@ function parseModelFields(yaml, extraKnown = KNOWN_KEYS.table) {
 function parseTasksSource(raw) {
   if (typeof raw !== "object" || raw === null) return void 0;
   const v = raw;
-  return typeof v.query === "string" ? { query: v.query, ...v.groups === true ? { groups: true } : {} } : void 0;
+  return typeof v.query === "string" ? withExtra({ query: v.query, ...v.groups === true ? { groups: true } : {} }, v, KNOWN_KEYS.tasks) : void 0;
 }
 function parseXlsxSource(raw) {
   if (typeof raw !== "object" || raw === null) return void 0;
   const v = raw;
   if (typeof v.path !== "string" || v.path === "") return void 0;
-  return { path: v.path, ...typeof v.sheet === "string" ? { sheet: v.sheet } : {} };
+  return withExtra({ path: v.path, ...typeof v.sheet === "string" ? { sheet: v.sheet } : {} }, v, KNOWN_KEYS.xlsxSource);
 }
 function parseWorkbook(source) {
   const yaml = extractFrontmatter(source);
@@ -9283,8 +9283,17 @@ var KNOWN_KEYS = {
   row: ["id", "cells", "hidden", "height", "formulas"],
   merge: ["anchor", "end"],
   style: ["target", "bg", "color", "bold", "italic", "size", "align"],
-  view: ["id", "type", "name", "kanban", "calendar"]
+  view: ["id", "type", "name", "kanban", "calendar"],
+  sort: ["colId", "dir"],
+  tasks: ["query", "groups"],
+  xlsxSource: ["path", "sheet"],
+  kanban: ["groupByColId"],
+  calendar: ["dateColId"]
 };
+function withExtra(target, raw, known) {
+  const extra = leftover(raw, known);
+  return extra ? { ...target, extra } : target;
+}
 function parseColumns(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => {
@@ -9373,7 +9382,8 @@ function parseSort(raw) {
   const s = raw;
   if (typeof s.colId !== "string") return null;
   if (s.dir !== "asc" && s.dir !== "desc") return null;
-  return { colId: s.colId, dir: s.dir };
+  const sort = { colId: s.colId, dir: s.dir };
+  return withExtra(sort, s, KNOWN_KEYS.sort);
 }
 function parseAggregate(raw) {
   if (!Array.isArray(raw)) return [];
@@ -9399,12 +9409,12 @@ function parseViews(raw) {
     const view = { id: v.id, type: v.type };
     if (typeof v.name === "string") view.name = v.name;
     if (v.type === "kanban" && typeof v.kanban === "object" && v.kanban !== null) {
-      const groupByColId = v.kanban.groupByColId;
-      if (typeof groupByColId === "string") view.kanban = { groupByColId };
+      const k = v.kanban;
+      if (typeof k.groupByColId === "string") view.kanban = withExtra({ groupByColId: k.groupByColId }, k, KNOWN_KEYS.kanban);
     }
     if (v.type === "calendar" && typeof v.calendar === "object" && v.calendar !== null) {
-      const dateColId = v.calendar.dateColId;
-      if (typeof dateColId === "string") view.calendar = { dateColId };
+      const c = v.calendar;
+      if (typeof c.dateColId === "string") view.calendar = withExtra({ dateColId: c.dateColId }, c, KNOWN_KEYS.calendar);
     }
     const extra = leftover(v, KNOWN_KEYS.view);
     if (extra) view.extra = extra;
@@ -9505,7 +9515,11 @@ function serializeModelFields(m) {
   if (m.collapsed) obj.collapsed = true;
   if (m.header === false) obj.header = false;
   if (typeof m.wrap === "boolean") obj.wrap = m.wrap;
-  if (m.sort) obj.sort = { colId: m.sort.colId, dir: m.sort.dir };
+  if (m.sort) {
+    const e = { colId: m.sort.colId, dir: m.sort.dir };
+    restore(e, m.sort.extra);
+    obj.sort = e;
+  }
   if (m.aggregate && m.aggregate.length > 0) obj.aggregate = m.aggregate;
   if (typeof m.freezeRows === "number") obj.freezeRows = m.freezeRows;
   if (typeof m.freezeCols === "number") obj.freezeCols = m.freezeCols;
@@ -9518,16 +9532,30 @@ function serializeModelFields(m) {
     obj.views = m.views.map((v) => {
       const e = { id: v.id, type: v.type };
       if (v.name) e.name = v.name;
-      if (v.kanban) e.kanban = { groupByColId: v.kanban.groupByColId };
-      if (v.calendar) e.calendar = { dateColId: v.calendar.dateColId };
+      if (v.kanban) {
+        const k = { groupByColId: v.kanban.groupByColId };
+        restore(k, v.kanban.extra);
+        e.kanban = k;
+      }
+      if (v.calendar) {
+        const c = { dateColId: v.calendar.dateColId };
+        restore(c, v.calendar.extra);
+        e.calendar = c;
+      }
       restore(e, v.extra);
       return e;
     });
     if (m.activeViewId) obj.activeViewId = m.activeViewId;
   }
-  if (m.tasks) obj.tasks = { query: m.tasks.query, ...m.tasks.groups ? { groups: true } : {} };
+  if (m.tasks) {
+    const t = { query: m.tasks.query, ...m.tasks.groups ? { groups: true } : {} };
+    restore(t, m.tasks.extra);
+    obj.tasks = t;
+  }
   if (m.xlsxSource) {
-    obj.xlsxSource = { path: m.xlsxSource.path, ...m.xlsxSource.sheet ? { sheet: m.xlsxSource.sheet } : {} };
+    const x = { path: m.xlsxSource.path, ...m.xlsxSource.sheet ? { sheet: m.xlsxSource.sheet } : {} };
+    restore(x, m.xlsxSource.extra);
+    obj.xlsxSource = x;
   }
   restore(obj, m.extra);
   return obj;

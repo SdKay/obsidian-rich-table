@@ -124,5 +124,106 @@
 				}
 			]
 		}
+	},
+	{
+		"name": "a key inside sort is written back",
+		"spec": "读取与写回「写回」第 1 项（sort）",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nsort: { colId: c_a, dir: asc, x_sort: 1 }\n",
+		"reparsed": {
+			"sort": {
+				"colId": "c_a",
+				"dir": "asc",
+				"x_sort": 1
+			}
+		}
+	},
+	{
+		"name": "a key inside sort survives a change of the sort",
+		"spec": "读取与写回「写回」第 1 项；末段只有删除才带走未知内容",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nsort: { colId: c_a, dir: asc, x_sort: 1 }\n",
+		"ops": [
+			{
+				"type": "set-sort",
+				"sort": {
+					"colId": "c_a",
+					"dir": "desc"
+				}
+			}
+		],
+		"reparsed": {
+			"sort": {
+				"colId": "c_a",
+				"dir": "desc",
+				"x_sort": 1
+			}
+		}
+	},
+	{
+		"name": "a key inside sort goes when the sort is cleared",
+		"spec": "读取与写回「写回」末段",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nsort: { colId: c_a, dir: asc, x_sort: 1 }\n",
+		"ops": [
+			{
+				"type": "set-sort",
+				"sort": null
+			}
+		],
+		"absent": [
+			"sort"
+		]
+	},
+	{
+		"name": "a key inside tasks is written back",
+		"spec": "读取与写回「写回」第 1 项（tasks）",
+		"input": "tasks: { query: not done, x_tasks: 4 }\ncolumns:\n  - { id: c_a, name: A, field: body }\n",
+		"reparsed": {
+			"tasks": {
+				"query": "not done",
+				"x_tasks": 4
+			}
+		}
+	},
+	{
+		"name": "a key inside xlsxSource is written back",
+		"spec": "读取与写回「写回」第 1 项（xlsxSource）",
+		"input": "xlsxSource: { path: a.xlsx, x_xlsx: 5 }\n",
+		"reparsed": {
+			"xlsxSource": {
+				"path": "a.xlsx",
+				"x_xlsx": 5
+			}
+		}
+	},
+	{
+		"name": "a key inside a kanban view's settings is written back",
+		"spec": "读取与写回「写回」第 1 项（views 所含的对象）",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nviews:\n  - { id: v_1, type: kanban, kanban: { groupByColId: c_a, x_kanban: 2 } }\n",
+		"reparsed": {
+			"views": [
+				{
+					"id": "v_1",
+					"kanban": {
+						"groupByColId": "c_a",
+						"x_kanban": 2
+					}
+				}
+			]
+		}
+	},
+	{
+		"name": "a key inside a calendar view's settings is written back",
+		"spec": "读取与写回「写回」第 1 项（views 所含的对象）",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nviews:\n  - { id: v_1, type: calendar, calendar: { dateColId: c_a, x_calendar: 3 } }\n",
+		"reparsed": {
+			"views": [
+				{
+					"id": "v_1",
+					"calendar": {
+						"dateColId": "c_a",
+						"x_calendar": 3
+					}
+				}
+			]
+		}
 	}
 ]

@@ -113,12 +113,12 @@ export interface ViewDefV2 {
 	 *  lanes. Must be a choice-type column (see choiceRegistry.ts) — an "no
 	 *  value" lane covers rows whose cell is empty or not one of the type's
 	 *  defined options. */
-	kanban?: { groupByColId: string };
+	kanban?: { groupByColId: string; extra?: Record<string, unknown> };
 	/** Present when type === 'calendar': which `type: date` column places a
 	 *  row on the grid. A row whose cell is empty (or fails to parse as
 	 *  YYYY-MM-DD — see renderDateCell.ts) has no day to sit on and is listed
 	 *  in an "Unscheduled" tray below the grid instead. */
-	calendar?: { dateColId: string };
+	calendar?: { dateColId: string; extra?: Record<string, unknown> };
 }
 
 /** Full table model for v2. */
@@ -139,7 +139,7 @@ export interface TableModelV2 {
 	/** False hides the header row: the columns keep their names, they are just not drawn. Absent = shown. */
 	header?: false;
 	/** Display-only row sort — never reorders `rows[]` itself, applied at render time. */
-	sort?: { colId: string; dir: 'asc' | 'desc' };
+	sort?: { colId: string; dir: 'asc' | 'desc'; extra?: Record<string, unknown> };
 	/** Active summary/aggregate rows, table-wide (not per-column) — array order is
 	 *  render order, set by dragging a summary row's selector-strip grip. Each
 	 *  active type computes a value for every column where that's meaningful
@@ -207,11 +207,11 @@ export interface TableModelV2 {
 	 *  `src/xlsxSource.ts` for the actual conversion; `columns`/`rows` are
 	 *  regenerated fresh on every read and never trusted from what's on disk in
 	 *  the code block for this kind of table — nothing here is written back. */
-	xlsxSource?: { path: string; sheet?: string };
+	xlsxSource?: { path: string; sheet?: string; extra?: Record<string, unknown> };
 	/** When present, the rows are the tasks a Tasks-plugin style query finds in the vault, read fresh on every
 	 *  render and never written to the note: only `query`, `groups` and the column list (`columns[].field`) are saved.
 	 *  `groups`: draw a heading row before each `group by` group (off when absent). */
-	tasks?: { query: string; groups?: boolean };
+	tasks?: { query: string; groups?: boolean; extra?: Record<string, unknown> };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -738,7 +738,8 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 			else model.zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, op.percent)));
 			break;
 		case 'set-sort':
-			if (op.sort) model.sort = op.sort; else delete model.sort;
+			// Changing the sort keeps what the block says of it that this build does not read; clearing it removes all.
+			if (op.sort) model.sort = model.sort?.extra ? { ...op.sort, extra: model.sort.extra } : op.sort; else delete model.sort;
 			break;
 		case 'reorder-rows': {
 			const byId = new Map(model.rows.map(r => [r.id, r]));
@@ -789,12 +790,12 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 		}
 		case 'set-view-group': {
 			const view = model.views?.find(v => v.id === op.viewId);
-			if (view && view.type === 'kanban') view.kanban = { groupByColId: op.groupByColId };
+			if (view && view.type === 'kanban') view.kanban = { ...view.kanban, groupByColId: op.groupByColId };
 			break;
 		}
 		case 'set-view-date-col': {
 			const view = model.views?.find(v => v.id === op.viewId);
-			if (view && view.type === 'calendar') view.calendar = { dateColId: op.dateColId };
+			if (view && view.type === 'calendar') view.calendar = { ...view.calendar, dateColId: op.dateColId };
 			break;
 		}
 		case 'set-active-view': {

@@ -131,7 +131,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 	if (m.collapsed) obj.collapsed = true;
 	if (m.header === false) obj.header = false;
 	if (typeof m.wrap === 'boolean') obj.wrap = m.wrap;
-	if (m.sort) obj.sort = { colId: m.sort.colId, dir: m.sort.dir };
+	if (m.sort) { const e: Record<string, unknown> = { colId: m.sort.colId, dir: m.sort.dir }; restore(e, m.sort.extra); obj.sort = e; }
 	if (m.aggregate && m.aggregate.length > 0) obj.aggregate = m.aggregate;
 	if (typeof m.freezeRows === 'number') obj.freezeRows = m.freezeRows;
 	if (typeof m.freezeCols === 'number') obj.freezeCols = m.freezeCols;
@@ -146,17 +146,19 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 			// Absent = derive the display name from the column header at render
 			// time — only written once the user explicitly renames the view.
 			if (v.name) e.name = v.name;
-			if (v.kanban) e.kanban = { groupByColId: v.kanban.groupByColId };
-			if (v.calendar) e.calendar = { dateColId: v.calendar.dateColId };
+			if (v.kanban) { const k: Record<string, unknown> = { groupByColId: v.kanban.groupByColId }; restore(k, v.kanban.extra); e.kanban = k; }
+			if (v.calendar) { const c: Record<string, unknown> = { dateColId: v.calendar.dateColId }; restore(c, v.calendar.extra); e.calendar = c; }
 			restore(e, v.extra);
 			return e;
 		});
 		// Only meaningful alongside the views[] entries above.
 		if (m.activeViewId) obj.activeViewId = m.activeViewId;
 	}
-	if (m.tasks) obj.tasks = { query: m.tasks.query, ...(m.tasks.groups ? { groups: true } : {}) };
+	if (m.tasks) { const t: Record<string, unknown> = { query: m.tasks.query, ...(m.tasks.groups ? { groups: true } : {}) }; restore(t, m.tasks.extra); obj.tasks = t; }
 	if (m.xlsxSource) {
-		obj.xlsxSource = { path: m.xlsxSource.path, ...(m.xlsxSource.sheet ? { sheet: m.xlsxSource.sheet } : {}) };
+		const x: Record<string, unknown> = { path: m.xlsxSource.path, ...(m.xlsxSource.sheet ? { sheet: m.xlsxSource.sheet } : {}) };
+		restore(x, m.xlsxSource.extra);
+		obj.xlsxSource = x;
 	}
 
 	restore(obj, m.extra);

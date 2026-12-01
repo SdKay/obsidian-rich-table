@@ -54,3 +54,26 @@ test('editing a cell of a workbook keeps the keys of the workbook, a sheet and a
 	for (const kept of ['x_book: 1', 'x_sheet: 2', 'x_col: ca']) expect(note, kept).toContain(kept);
 	expect(note.match(/id: s_a/g)).toHaveLength(1);
 });
+
+test('changing the live sort from the column menu keeps the keys the sort carries', async ({ page, renderBlock }) => {
+	const b = await renderBlock(`---
+version: 2
+columns:
+  - { id: c_a, name: A, width: 80 }
+  - { id: c_b, name: B, width: 80 }
+rows:
+  - { id: r_a, cells: { c_a: one, c_b: two } }
+  - { id: r_b, cells: { c_a: three, c_b: four } }
+sort: { colId: c_a, dir: asc, x_sort: 9 }
+---
+`);
+	const box = (await page.locator('.bt-table-wrapper:not(#wrapper)').boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await expect.poll(() => page.locator('.bt-col-selector').evaluate((el: HTMLElement) => el.classList.contains('bt-strip-visible'))).toBe(true);
+	await page.locator('.bt-col-selector [data-idx="1"]').click();
+	await page.locator('.bt-cell-panel .bt-cp-item', { hasText: 'Keep sorted descending' }).click();
+	await expect.poll(() => b.noteText()).toContain('dir: desc');
+	const note = await b.noteText();
+	expect(note).toContain('colId: c_b');
+	expect(note).toContain('x_sort: 9');
+});
