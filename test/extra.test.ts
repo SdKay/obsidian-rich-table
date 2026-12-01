@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { leftover, restore } from '../src/extra';
+import { forget, leftover, restore, weave } from '../src/extra';
 
 describe('what a reader did not take from an object', () => {
 	it('is every key it does not know', () => {
@@ -33,5 +33,27 @@ describe('putting it back', () => {
 		const out: Record<string, unknown> = { id: 'a' };
 		restore(out, undefined);
 		expect(out).toEqual({ id: 'a' });
+	});
+});
+
+describe('weaving what was not read back among what was', () => {
+	it('puts an entry where it was', () => {
+		expect(weave(['a', 'c'], [{ at: 1, view: 'b' }])).toEqual(['a', 'b', 'c']);
+	});
+
+	it('puts one that was first first, and one that was last last', () => {
+		expect(weave(['b'], [{ at: 0, view: 'a' }, { at: 2, view: 'c' }])).toEqual(['a', 'b', 'c']);
+	});
+
+	it('puts one whose place is gone at the end', () => {
+		expect(weave(['a'], [{ at: 5, view: 'z' }])).toEqual(['a', 'z']);
+	});
+
+	it('keeps several in their order, however they were given', () => {
+		expect(weave(['a', 'd'], [{ at: 2, view: 'c' }, { at: 1, view: 'b' }])).toEqual(['a', 'b', 'c', 'd']);
+	});
+
+	it('is the known ones when there is nothing to put back', () => {
+		expect(weave(['a', 'b'], [])).toEqual(['a', 'b']);
 	});
 });

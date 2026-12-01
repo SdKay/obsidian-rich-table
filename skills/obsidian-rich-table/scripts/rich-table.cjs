@@ -7678,6 +7678,31 @@ function recomputeFormulas(model) {
   }
 }
 
+// src/extra.ts
+function leftover(raw, known) {
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!known.includes(key)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : void 0;
+}
+function restore(out, extra) {
+  if (!extra) return;
+  for (const [key, value] of Object.entries(extra)) {
+    if (!(key in out)) out[key] = value;
+  }
+}
+function forget(holder, key) {
+  if (!holder.extra || !(key in holder.extra)) return;
+  delete holder.extra[key];
+  if (Object.keys(holder.extra).length === 0) delete holder.extra;
+}
+function weave(known, unknown) {
+  const out = [...known];
+  for (const { at, view } of [...unknown].sort((a, b) => a.at - b.at)) out.splice(Math.min(at, out.length), 0, view);
+  return out;
+}
+
 // src/styleTarget.ts
 function parseStyleTarget(target) {
   if (target.includes(":")) {
@@ -8109,6 +8134,7 @@ function applyStructuralOpV2(model, op) {
     }
     case "set-align": {
       let rule = model.styles.find((s) => s.target === op.target);
+      if (rule) forget(rule, "align");
       if (op.align === null) {
         if (rule) {
           delete rule.align;
@@ -8134,6 +8160,7 @@ function applyStructuralOpV2(model, op) {
     case "set-col-align": {
       const col = model.columns.find((c) => c.id === op.colId);
       if (!col) break;
+      forget(col, "align");
       if (op.align) col.align = op.align;
       else delete col.align;
       break;
@@ -8184,6 +8211,7 @@ function applyStructuralOpV2(model, op) {
       else col.field = op.field;
       if (!named) col.name = to?.label ?? "";
       if (!aligned) {
+        forget(col, "align");
         if (to?.align) col.align = to.align;
         else delete col.align;
       }
@@ -8260,6 +8288,7 @@ function applyStructuralOpV2(model, op) {
       else model.viewHeight = Math.round(op.height);
       break;
     case "set-status-bar-mode":
+      forget(model, "statusBarMode");
       if (op.mode === "pinned" || op.mode === "hover") model.statusBarMode = op.mode;
       else delete model.statusBarMode;
       break;
@@ -8272,6 +8301,7 @@ function applyStructuralOpV2(model, op) {
       else model.zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, op.percent)));
       break;
     case "set-sort":
+      forget(model, "sort");
       if (op.sort) model.sort = model.sort?.extra ? { ...op.sort, extra: model.sort.extra } : op.sort;
       else delete model.sort;
       break;
@@ -9099,21 +9129,6 @@ function splitRangeStyleV2(model, rangeTarget, excludeRowId, excludeColId) {
 // src/tableVersion.ts
 var CURRENT_TABLE_VERSION = 3;
 
-// src/extra.ts
-function leftover(raw, known) {
-  const out = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (!known.includes(key)) out[key] = value;
-  }
-  return Object.keys(out).length > 0 ? out : void 0;
-}
-function restore(out, extra) {
-  if (!extra) return;
-  for (const [key, value] of Object.entries(extra)) {
-    if (!(key in out)) out[key] = value;
-  }
-}
-
 // src/parser.ts
 var AGG_TYPES = ["sum", "avg", "min", "max", "count"];
 function parseTable(source) {
@@ -9135,7 +9150,10 @@ function parseModelFields(yaml, extraKnown = KNOWN_KEYS.table) {
   const viewHeight = parseViewSize(yaml?.viewHeight);
   const statusBarScrollWidth = parseViewSize(yaml?.statusBarScrollWidth);
   const zoom = parseZoom(yaml?.zoom);
-  const extra = yaml ? leftover(yaml, extraKnown) : void 0;
+  const unknownAggregates = unknownAggregatesOf(yaml?.aggregate);
+  const unknownViews = unknownViewsOf(yaml?.views);
+  const unread = yaml ? { ...notAccepted(yaml, "statusBarMode", ["pinned", "hover"]), ...yaml.sort !== void 0 && !sort ? { sort: yaml.sort } : {} } : {};
+  const extra = yaml ? mergeExtra(leftover(yaml, extraKnown), unread) : void 0;
   setAsideStrays(rows, columns);
   return {
     columns,
@@ -9164,7 +9182,9 @@ function parseModelFields(yaml, extraKnown = KNOWN_KEYS.table) {
     ...typeof yaml?.activeViewId === "string" && views.some((v) => v.id === yaml.activeViewId) ? { activeViewId: yaml.activeViewId } : {},
     ...parseXlsxSource(yaml?.xlsxSource) ? { xlsxSource: parseXlsxSource(yaml?.xlsxSource) } : {},
     ...tasks ? { tasks } : {},
-    ...extra ? { extra } : {}
+    ...extra ? { extra } : {},
+    ...unknownAggregates.length > 0 ? { unknownAggregates } : {},
+    ...unknownViews.length > 0 ? { unknownViews } : {}
   };
 }
 function parseTasksSource(raw) {
@@ -9290,6 +9310,13 @@ var KNOWN_KEYS = {
   kanban: ["groupByColId"],
   calendar: ["dateColId"]
 };
+function notAccepted(raw, key, accepted) {
+  return key in raw && raw[key] !== void 0 && !accepted.includes(raw[key]) ? { [key]: raw[key] } : {};
+}
+function mergeExtra(a, b) {
+  const out = { ...a, ...b };
+  return Object.keys(out).length > 0 ? out : void 0;
+}
 function withExtra(target, raw, known) {
   const extra = leftover(raw, known);
   return extra ? { ...target, extra } : target;
@@ -9308,8 +9335,8 @@ function parseColumns(raw) {
     if (c.align === "left" || c.align === "center" || c.align === "right") col.align = c.align;
     if (Array.isArray(c.filter)) col.filter = c.filter.map((v) => String(v));
     if (typeof c.field === "string" && c.field !== "") col.field = c.field;
-    const extra = leftover(c, KNOWN_KEYS.column);
-    if (extra) col.extra = extra;
+    const extra = { ...leftover(c, KNOWN_KEYS.column), ...notAccepted(c, "align", ["left", "center", "right"]) };
+    if (Object.keys(extra).length > 0) col.extra = extra;
     return col;
   }).filter((c) => c !== null);
 }
@@ -9367,8 +9394,8 @@ function parseStyles(raw) {
     if (s.italic === true) rule.italic = true;
     if (typeof s.size === "number") rule.size = s.size;
     if (s.align === "left" || s.align === "center" || s.align === "right") rule.align = s.align;
-    const extra = leftover(s, KNOWN_KEYS.style);
-    if (extra) rule.extra = extra;
+    const extra = { ...leftover(s, KNOWN_KEYS.style), ...notAccepted(s, "align", ["left", "center", "right"]) };
+    if (Object.keys(extra).length > 0) rule.extra = extra;
     return rule;
   }).filter((r) => r !== null);
 }
@@ -9384,6 +9411,20 @@ function parseSort(raw) {
   if (s.dir !== "asc" && s.dir !== "desc") return null;
   const sort = { colId: s.colId, dir: s.dir };
   return withExtra(sort, s, KNOWN_KEYS.sort);
+}
+function unknownAggregatesOf(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((view, at) => AGG_TYPES.includes(view) ? [] : [{ at, view }]);
+}
+function unknownViewsOf(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.forEach((item, at) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) return;
+    const v = item;
+    if (typeof v.id === "string" && v.type !== "table" && v.type !== "kanban" && v.type !== "calendar") out.push({ at, view: item });
+  });
+  return out;
 }
 function parseAggregate(raw) {
   if (!Array.isArray(raw)) return [];
@@ -9520,7 +9561,7 @@ function serializeModelFields(m) {
     restore(e, m.sort.extra);
     obj.sort = e;
   }
-  if (m.aggregate && m.aggregate.length > 0) obj.aggregate = m.aggregate;
+  if (m.aggregate && m.aggregate.length > 0 || m.unknownAggregates?.length) obj.aggregate = weave(m.aggregate ?? [], m.unknownAggregates ?? []);
   if (typeof m.freezeRows === "number") obj.freezeRows = m.freezeRows;
   if (typeof m.freezeCols === "number") obj.freezeCols = m.freezeCols;
   if (typeof m.viewWidth === "number") obj.viewWidth = m.viewWidth;
@@ -9528,8 +9569,8 @@ function serializeModelFields(m) {
   if (m.statusBarMode) obj.statusBarMode = m.statusBarMode;
   if (typeof m.statusBarScrollWidth === "number") obj.statusBarScrollWidth = m.statusBarScrollWidth;
   if (typeof m.zoom === "number") obj.zoom = m.zoom;
-  if (m.views && m.views.length > 0) {
-    obj.views = m.views.map((v) => {
+  if (m.views && m.views.length > 0 || m.unknownViews?.length) {
+    const known = (m.views ?? []).map((v) => {
       const e = { id: v.id, type: v.type };
       if (v.name) e.name = v.name;
       if (v.kanban) {
@@ -9545,6 +9586,7 @@ function serializeModelFields(m) {
       restore(e, v.extra);
       return e;
     });
+    obj.views = weave(known, m.unknownViews ?? []);
     if (m.activeViewId) obj.activeViewId = m.activeViewId;
   }
   if (m.tasks) {

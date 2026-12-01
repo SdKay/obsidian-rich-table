@@ -225,5 +225,113 @@
 				}
 			]
 		}
+	},
+	{
+		"name": "a column alignment this implementation does not know is written back",
+		"spec": "读取与写回「写回」第 3 项",
+		"input": "columns:\n  - { id: c_a, name: A, align: justify }\nrows: []\n",
+		"reparsed": {
+			"columns": [
+				{
+					"id": "c_a",
+					"align": "justify"
+				}
+			]
+		}
+	},
+	{
+		"name": "a column alignment that is set again replaces the unknown one",
+		"spec": "读取与写回「写回」第 3 项；末段",
+		"input": "columns:\n  - { id: c_a, name: A, align: justify }\nrows: []\n",
+		"ops": [
+			{
+				"type": "set-col-align",
+				"colId": "c_a",
+				"align": "right"
+			}
+		],
+		"reparsed": {
+			"columns": [
+				{
+					"align": "right"
+				}
+			]
+		}
+	},
+	{
+		"name": "a column alignment that is cleared does not come back",
+		"spec": "读取与写回「写回」第 3 项；末段",
+		"input": "columns:\n  - { id: c_a, name: A, align: justify }\nrows: []\n",
+		"ops": [
+			{
+				"type": "set-col-align",
+				"colId": "c_a"
+			}
+		],
+		"absent": [
+			"columns[0].align"
+		]
+	},
+	{
+		"name": "a style alignment this implementation does not know is written back",
+		"spec": "读取与写回「写回」第 3 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: {} }\nstyles:\n  - { target: r_a.c_a, align: justify, bold: true }\n",
+		"reparsed": {
+			"styles": [
+				{
+					"align": "justify",
+					"bold": true
+				}
+			]
+		}
+	},
+	{
+		"name": "a sort direction this implementation does not know is written back with the sort",
+		"spec": "读取与写回「写回」第 3 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nsort: { colId: c_a, dir: random }\n",
+		"reparsed": {
+			"sort": {
+				"colId": "c_a",
+				"dir": "random"
+			}
+		}
+	},
+	{
+		"name": "a status bar mode this implementation does not know is written back",
+		"spec": "读取与写回「写回」第 3 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nstatusBarMode: auto\n",
+		"reparsed": {
+			"statusBarMode": "auto"
+		}
+	},
+	{
+		"name": "a summary row this implementation does not have is written back where it was",
+		"spec": "读取与写回「写回」第 3 项",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\naggregate: [sum, median, count]\n",
+		"reparsed": {
+			"aggregate": [
+				"sum",
+				"median",
+				"count"
+			]
+		}
+	},
+	{
+		"name": "a kind of view this implementation does not draw is written back where it was",
+		"spec": "读取与写回「写回」第 1、3 项（views）",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nviews:\n  - { id: v_1, type: gantt, x: 1 }\n  - { id: v_2, type: kanban, kanban: { groupByColId: c_a } }\n",
+		"reparsed": {
+			"views": [
+				{
+					"id": "v_1",
+					"type": "gantt",
+					"x": 1
+				},
+				{
+					"id": "v_2",
+					"type": "kanban"
+				}
+			]
+		}
 	}
 ]

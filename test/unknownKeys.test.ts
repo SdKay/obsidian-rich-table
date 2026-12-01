@@ -241,3 +241,118 @@ describe('a key inside sort when the sort is changed', () => {
 		expect(body(serializeTable(parseTable(src))).sort.x_old).toBe(1);
 	});
 });
+
+describe('a value of a known key that this build does not know is written back until that key is set again', () => {
+	const A = 'columns:\n  - { id: c_a, name: A';
+	const read = (text: string) => parseTable(`---\nversion: 2\n${text}\n---\n`);
+
+	it('for an alignment of a column, of a style and of the table-wide status bar', () => {
+		const out = body(serializeTable(read(`${A}, align: justify }\nrows:\n  - { id: r_a, cells: {} }\nstyles:\n  - { target: r_a.c_a, align: justify, bold: true }\nstatusBarMode: auto`)));
+		expect(out.columns[0].align).toBe('justify');
+		expect(out.styles[0].align).toBe('justify');
+		expect(out.statusBarMode).toBe('auto');
+	});
+
+	it('for a sort direction, keeping the whole sort', () => {
+		const out = body(serializeTable(read(`${A} }\nrows: []\nsort: { colId: c_a, dir: random, x_sort: 1 }`)));
+		expect(out.sort).toEqual({ colId: 'c_a', dir: 'random', x_sort: 1 });
+	});
+
+	it('for an aggregate this build has not got, among those it has', () => {
+		const out = body(serializeTable(read(`${A} }\nrows: []\naggregate: [sum, median, count]`)));
+		expect(out.aggregate).toEqual(['sum', 'median', 'count']);
+	});
+
+	it('for a kind of view this build does not draw, in the place it was', () => {
+		const out = body(serializeTable(read(`${A} }\nrows: []\nviews:\n  - { id: v_1, type: gantt, x: 1 }\n  - { id: v_2, type: kanban, kanban: { groupByColId: c_a } }`)));
+		expect(out.views.map((v: any) => v.id)).toEqual(['v_1', 'v_2']);
+		expect(out.views[0]).toEqual({ id: 'v_1', type: 'gantt', x: 1 });
+	});
+
+	it('is replaced, not repeated, when the user sets that key', () => {
+		const m = read(`${A}, align: justify }\nrows: []`);
+		applyStructuralOpV2(m, { type: 'set-col-align', colId: 'c_a', align: 'right' });
+		const text = serializeTable(m);
+		expect(body(text).columns[0].align).toBe('right');
+		expect(text).not.toContain('justify');
+	});
+
+	it('is dropped when the user clears that key', () => {
+		const m = read(`${A}, align: justify }\nrows: []`);
+		applyStructuralOpV2(m, { type: 'set-col-align', colId: 'c_a', align: undefined } as never);
+		expect(serializeTable(m)).not.toContain('justify');
+	});
+
+	it('does not keep a value that is only the default, so a block does not grow', () => {
+		const out = body(serializeTable(read(`${A}, hidden: false, wrap: true }\nrows: []\nlocked: false\nheader: true`)));
+		expect(out.locked).toBeUndefined();
+		expect(out.header).toBeUndefined();
+		expect(out.columns[0].hidden).toBeUndefined();
+	});
+
+	it('does not keep a value of the wrong kind where no other implementation could have meant it', () => {
+		const out = body(serializeTable(read(`${A}, width: wide }\nrows: []\nzoom: big`)));
+		expect(out.columns[0].width).toBeUndefined();
+		expect(out.zoom).toBeUndefined();
+	});
+});
+
+describe('an unknown value is never brought back by an operation after the user has set or cleared that key', () => {
+	const SRC = (extra: string, colAlign = 'justify', styleAlign = 'justify') => `---\nversion: 2\ncolumns:\n  - { id: c_a, name: A, align: ${colAlign} }\n  - { id: c_b, name: B }\nrows:\n  - { id: r_a, cells: { c_a: one, c_b: two } }\nstyles:\n  - { target: r_a.c_a, align: ${styleAlign}, bold: true }\nstatusBarMode: auto\n${extra}---\n`;
+	const gone = (m: ReturnType<typeof parseTable>, what: string) => expect(serializeTable(m), what).not.toContain(what);
+	const apply = (text: string, op: Parameters<typeof applyStructuralOpV2>[1]) => { const m = parseTable(text); applyStructuralOpV2(m, op); return m; };
+
+	it.each([
+		['set-col-align to a value', { type: 'set-col-align', colId: 'c_a', align: 'left' }],
+		['set-col-align to nothing', { type: 'set-col-align', colId: 'c_a', align: undefined }],
+	] as const)('column alignment: %s', (_n, op) => gone(apply(SRC('', 'justify', 'center'), op as never), 'justify').valueOf());
+
+	it.each([
+		['set-align to a value', { type: 'set-align', target: 'r_a.c_a', align: 'center' }],
+		['set-align to nothing', { type: 'set-align', target: 'r_a.c_a', align: null }],
+	] as const)('style alignment: %s', (_n, op) => gone(apply(SRC('', 'left', 'justify'), op as never), 'justify').valueOf());
+
+	it.each([['pinned'], ['hover'], [undefined]])('status bar mode set to %s', mode => {
+		gone(apply(SRC(''), { type: 'set-status-bar-mode', mode } as never), 'auto');
+	});
+
+	it('a sort set after an unreadable one', () => {
+		const text = SRC('sort: { colId: c_a, dir: random }\n');
+		gone(apply(text, { type: 'set-sort', sort: { colId: 'c_b', dir: 'asc' } }), 'random');
+		gone(apply(text, { type: 'set-sort', sort: null }), 'random');
+	});
+
+	it('what no operation touched is still there', () => {
+		const m = apply(SRC('sort: { colId: c_a, dir: random }\n'), { type: 'set-col-name', colId: 'c_b', name: 'renamed' });
+		const text = serializeTable(m);
+		for (const kept of ['justify', 'auto', 'random']) expect(text, kept).toContain(kept);
+	});
+
+	it('an unknown summary row stays when the ones this build has are switched', () => {
+		const m = parseTable('---\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\nrows: []\naggregate: [sum, median]\n---\n');
+		applyStructuralOpV2(m, { type: 'toggle-aggregate', agg: 'avg' });
+		applyStructuralOpV2(m, { type: 'clear-aggregate', agg: 'sum' });
+		expect(body(serializeTable(m)).aggregate).toEqual(['avg', 'median']);
+	});
+});
+
+describe('a column that follows its field loses an unknown alignment when the field changes', () => {
+	it('moving between two fields that do not align', () => {
+		const m = parseTable('---\nversion: 2\ncolumns:\n  - { id: c_a, name: Due, field: due, align: justify }\ntasks: { query: not done }\n---\n');
+		expect(m.columns[0]!.align).toBeUndefined();
+		applyStructuralOpV2(m, { type: 'set-col-field', colId: 'c_a', field: 'scheduled' } as never);
+		expect(serializeTable(m)).not.toContain('justify');
+	});
+
+	it('moving to a field that aligns', () => {
+		const m = parseTable('---\nversion: 2\ncolumns:\n  - { id: c_a, name: Due, field: due, align: justify }\ntasks: { query: not done }\n---\n');
+		applyStructuralOpV2(m, { type: 'set-col-field', colId: 'c_a', field: 'body' } as never);
+		expect(body(serializeTable(m)).columns[0].align).toBe('left');
+	});
+
+	it('moving from a field that aligns leaves it alone, as the column then has an alignment of its own', () => {
+		const m = parseTable('---\nversion: 2\ncolumns:\n  - { id: c_a, name: Task, field: body, align: justify }\ntasks: { query: not done }\n---\n');
+		applyStructuralOpV2(m, { type: 'set-col-field', colId: 'c_a', field: 'due' } as never);
+		expect(serializeTable(m)).toContain('justify');
+	});
+});

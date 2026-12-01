@@ -64,7 +64,7 @@ footer: "Updated weekly · click any cell to edit"
 
 **Structure rules:**
 - The **YAML is the entire block**. Always write it between two `---` lines, as above: plugin builds before 1.8 need them, and read a block without them as an empty table. The plugin reads a block with both lines, with only the opening one, or with neither. Below a closing `---` nothing is read (an older note may still have a pipe-table mirror there; harmless, ignore it, don't add one to a new block).
-- A key the plugin does not know is not used, and is kept: on the table, a column, a row, a merge, a style or a view (or on the workbook or a sheet) it stays there when the plugin rewrites the block, until that object is deleted. A cell or formula under a column id the table does not have is kept the same way. The same holds inside `sort`, `tasks`, `xlsxSource` and a view's `kanban` or `calendar`.
+- A key the plugin does not know is not used, and is kept: on the table, a column, a row, a merge, a style or a view (or on the workbook or a sheet) it stays there when the plugin rewrites the block, until that object is deleted. A cell or formula under a column id the table does not have is kept the same way. The same holds inside `sort`, `tasks`, `xlsxSource` and a view's `kanban` or `calendar`, and for a value of `align`, `statusBarMode`, `sort.dir`, `aggregate` or a view's `type` that the plugin does not know; setting or clearing that field in the plugin replaces the old value.
 - `version: 2` is required for the current format.
 - Columns and rows each have a stable `id` field. Use sequential IDs: `c_000000`, `c_000001`, … for columns and `r_000000`, `r_000001`, … for rows.
 - Cell values are stored in `rows[].cells` as a record keyed by column ID.

@@ -51,7 +51,10 @@ function parseModelFields(yaml: Record<string, unknown> | null, extraKnown: read
 	const viewHeight = parseViewSize(yaml?.viewHeight);
 	const statusBarScrollWidth = parseViewSize(yaml?.statusBarScrollWidth);
 	const zoom = parseZoom(yaml?.zoom);
-	const extra = yaml ? leftover(yaml, extraKnown) : undefined;
+	const unknownAggregates = unknownAggregatesOf(yaml?.aggregate);
+	const unknownViews = unknownViewsOf(yaml?.views);
+	const unread = yaml ? { ...notAccepted(yaml, 'statusBarMode', ['pinned', 'hover']), ...(yaml.sort !== undefined && !sort ? { sort: yaml.sort } : {}) } : {};
+	const extra = yaml ? mergeExtra(leftover(yaml, extraKnown), unread) : undefined;
 	setAsideStrays(rows, columns);
 
 	return {
@@ -83,6 +86,8 @@ function parseModelFields(yaml: Record<string, unknown> | null, extraKnown: read
 		...(parseXlsxSource(yaml?.xlsxSource) ? { xlsxSource: parseXlsxSource(yaml?.xlsxSource) } : {}),
 		...(tasks ? { tasks } : {}),
 		...(extra ? { extra } : {}),
+		...(unknownAggregates.length > 0 ? { unknownAggregates } : {}),
+		...(unknownViews.length > 0 ? { unknownViews } : {}),
 	};
 }
 
@@ -280,6 +285,17 @@ export const KNOWN_KEYS = {
 	calendar: ['dateColId'],
 } as const;
 
+/** The value `raw[key]` holds when it is there and is not one of `accepted`, as an entry to keep on `extra`. */
+function notAccepted(raw: Record<string, unknown>, key: string, accepted: readonly unknown[]): Record<string, unknown> {
+	return key in raw && raw[key] !== undefined && !accepted.includes(raw[key]) ? { [key]: raw[key] } : {};
+}
+
+/** Two sets of kept keys as one, or nothing when both are empty. */
+function mergeExtra(a: Record<string, unknown> | undefined, b: Record<string, unknown>): Record<string, unknown> | undefined {
+	const out = { ...a, ...b };
+	return Object.keys(out).length > 0 ? out : undefined;
+}
+
 /** `target` with what this build did not read from `raw` kept on it as `extra`. */
 function withExtra<T extends object>(target: T, raw: Record<string, unknown>, known: readonly string[]): T & { extra?: Record<string, unknown> } {
 	const extra = leftover(raw, known);
@@ -300,8 +316,8 @@ function parseColumns(raw: unknown): ColumnDefV2[] {
 		if (c.align === 'left' || c.align === 'center' || c.align === 'right') col.align = c.align;
 		if (Array.isArray(c.filter))                             col.filter = c.filter.map(v => String(v));
 		if (typeof c.field === 'string' && c.field !== '')       col.field = c.field;
-		const extra = leftover(c, KNOWN_KEYS.column);
-		if (extra) col.extra = extra;
+		const extra = { ...leftover(c, KNOWN_KEYS.column), ...notAccepted(c, 'align', ['left', 'center', 'right']) };
+		if (Object.keys(extra).length > 0) col.extra = extra;
 		return col;
 	}).filter((c): c is ColumnDefV2 => c !== null);
 }
@@ -363,8 +379,8 @@ function parseStyles(raw: unknown): StyleRuleV2[] {
 		if (s.italic === true)            rule.italic = true;
 		if (typeof s.size  === 'number')  rule.size  = s.size;
 		if (s.align === 'left' || s.align === 'center' || s.align === 'right') rule.align = s.align;
-		const extra = leftover(s, KNOWN_KEYS.style);
-		if (extra) rule.extra = extra;
+		const extra = { ...leftover(s, KNOWN_KEYS.style), ...notAccepted(s, 'align', ['left', 'center', 'right']) };
+		if (Object.keys(extra).length > 0) rule.extra = extra;
 		return rule;
 	}).filter((r): r is StyleRuleV2 => r !== null);
 }
@@ -382,6 +398,24 @@ function parseSort(raw: unknown): TableModelV2['sort'] | null {
 	if (s.dir !== 'asc' && s.dir !== 'desc') return null;
 	const sort: { colId: string; dir: 'asc' | 'desc' } = { colId: s.colId, dir: s.dir };
 	return withExtra(sort, s, KNOWN_KEYS.sort);
+}
+
+/** Summary rows in the list that this build has none of, as written. */
+function unknownAggregatesOf(raw: unknown): { at: number; view: unknown }[] {
+	if (!Array.isArray(raw)) return [];
+	return (raw as unknown[]).flatMap((view, at) => (AGG_TYPES.includes(view as AggType) ? [] : [{ at, view }]));
+}
+
+/** Views that have an id and a kind this build does not draw, with their place among the views as written. */
+function unknownViewsOf(raw: unknown): { at: number; view: unknown }[] {
+	if (!Array.isArray(raw)) return [];
+	const out: { at: number; view: unknown }[] = [];
+	raw.forEach((item, at) => {
+		if (typeof item !== 'object' || item === null || Array.isArray(item)) return;
+		const v = item as Record<string, unknown>;
+		if (typeof v.id === 'string' && v.type !== 'table' && v.type !== 'kanban' && v.type !== 'calendar') out.push({ at, view: item });
+	});
+	return out;
 }
 
 function parseAggregate(raw: unknown): AggType[] {

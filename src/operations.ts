@@ -1,5 +1,6 @@
 import type { TableModelV2, ColumnDefV2, RowDefV2, StyleRuleV2, MergeRangeV2, AggType, ViewDefV2 } from './model';
 import { genId } from './idGen';
+import { forget } from './extra';
 import { parseStyleTarget, serializeStyleTarget } from './styleTarget';
 import { recomputeFormulas } from './formula';
 import { fieldById } from './tasks/taskFields';
@@ -583,6 +584,7 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 		}
 		case 'set-align': {
 			let rule = model.styles.find(s => s.target === op.target);
+			if (rule) forget(rule, 'align');
 			if (op.align === null) {
 				if (rule) { delete rule.align; pruneStyleRuleIfEmptyV2(model, rule); }
 				break;
@@ -608,6 +610,7 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 		case 'set-col-align': {
 			const col = model.columns.find(c => c.id === op.colId);
 			if (!col) break;
+			forget(col, 'align');
 			if (op.align) col.align = op.align;
 			else delete col.align;
 			break;
@@ -658,6 +661,7 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 			else col.field = op.field;
 			if (!named) col.name = to?.label ?? '';
 			if (!aligned) {
+				forget(col, 'align');
 				if (to?.align) col.align = to.align;
 				else delete col.align;
 			}
@@ -726,6 +730,7 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 			else model.viewHeight = Math.round(op.height);
 			break;
 		case 'set-status-bar-mode':
+			forget(model, 'statusBarMode');
 			if (op.mode === 'pinned' || op.mode === 'hover') model.statusBarMode = op.mode;
 			else delete model.statusBarMode;
 			break;
@@ -739,6 +744,7 @@ export function applyStructuralOpV2(model: TableModelV2, op: StructuralOpV2): vo
 			break;
 		case 'set-sort':
 			// Changing the sort keeps what the block says of it that this build does not read; clearing it removes all.
+			forget(model, 'sort');
 			if (op.sort) model.sort = model.sort?.extra ? { ...op.sort, extra: model.sort.extra } : op.sort; else delete model.sort;
 			break;
 		case 'reorder-rows': {
