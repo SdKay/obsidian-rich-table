@@ -13,6 +13,8 @@ export interface HostDriver {
 	choose(menu: HostMenu, title: string): boolean;
 	dismiss(menu: HostMenu): void;
 	endScope(scope: Scope): void;
+	/** Resolves when a menu just shown is ready to be acted on; a host that draws its menu a moment later waits here. */
+	settled?(): Promise<void>;
 }
 
 export async function contract(host: Host, driver: HostDriver, makeScope: () => Scope): Promise<string[]> {
@@ -30,6 +32,7 @@ export async function contract(host: Host, driver: HostDriver, makeScope: () => 
 		const menu = host.menu().addItem({ title: 'a', onClick: () => { clicked++; } });
 		menu.onHide(() => { hidden++; });
 		menu.showAtMouseEvent(evt);
+		await driver.settled?.();
 		close(menu);
 		check(`onHide runs once when ${how}`, hidden === 1);
 		if (how === 'an item is chosen') check('choosing an item runs its onClick', clicked === 1);

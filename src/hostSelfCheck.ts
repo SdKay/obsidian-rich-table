@@ -17,6 +17,9 @@ function openMenu(): HTMLElement | null {
 }
 
 const driver: HostDriver = {
+	// Obsidian starts listening for a press outside its menu a moment after it shows it, so a person's click, which
+	// comes later, is heard and an instant synthetic one is not.
+	settled: () => new Promise(resolve => window.setTimeout(resolve, 50)),
 	choose(_menu: HostMenu, title: string): boolean {
 		for (const item of Array.from(openMenu()?.querySelectorAll<HTMLElement>('.menu-item') ?? [])) {
 			if (item.querySelector('.menu-item-title')?.textContent === title) {
