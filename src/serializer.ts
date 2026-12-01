@@ -11,6 +11,7 @@
 
 import { stringifyYaml } from './yamlAdapter';
 import type { SheetDefV2, TableModelV2, WorkbookV3 } from './model';
+import { restore } from './extra';
 
 export function serializeTable(model: TableModelV2): string {
 	const obj: Record<string, unknown> = { version: 2, ...serializeModelFields(model) };
@@ -34,6 +35,7 @@ export function serializeWorkbook(workbook: WorkbookV3): string {
 	if (workbook.title) obj.title = workbook.title;
 	obj.active_sheet = workbook.activeSheetId;
 	obj.sheets = workbook.sheets.map(serializeSheet);
+	restore(obj, workbook.extra);
 	return ['---', stringifyYaml(obj).trimEnd(), '---', ''].join('\n');
 }
 
@@ -73,6 +75,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 			if (c.align)   entry.align  = c.align;
 			if (c.filter && c.filter.length > 0) entry.filter = c.filter;
 			if (c.field)   entry.field  = c.field;
+			restore(entry, c.extra);
 			return entry;
 		});
 	}
@@ -90,14 +93,22 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 				const v = r.cells[col.id] ?? '';
 				if (v !== '') cells[col.id] = v;
 			}
+			for (const [key, v] of Object.entries(r.strayCells ?? {})) if (!(key in cells)) cells[key] = v;
 			entry.cells = cells;
-			if (r.formulas && Object.keys(r.formulas).length > 0) entry.formulas = r.formulas;
+			const formulas = { ...r.formulas };
+			for (const [key, v] of Object.entries(r.strayFormulas ?? {})) if (!(key in formulas)) formulas[key] = v;
+			if (Object.keys(formulas).length > 0) entry.formulas = formulas;
+			restore(entry, r.extra);
 			return entry;
 		});
 	}
 
 	if (m.merges.length > 0) {
-		obj.merges = m.merges.map(mg => ({ anchor: mg.anchor, end: mg.end }));
+		obj.merges = m.merges.map(mg => {
+			const e: Record<string, unknown> = { anchor: mg.anchor, end: mg.end };
+			restore(e, mg.extra);
+			return e;
+		});
 	}
 
 	if (m.styles.length > 0) {
@@ -109,6 +120,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 			if (s.italic) e.italic = true;
 			if (s.size)   e.size   = s.size;
 			if (s.align)  e.align  = s.align;
+			restore(e, s.extra);
 			return e;
 		});
 	}
@@ -136,6 +148,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 			if (v.name) e.name = v.name;
 			if (v.kanban) e.kanban = { groupByColId: v.kanban.groupByColId };
 			if (v.calendar) e.calendar = { dateColId: v.calendar.dateColId };
+			restore(e, v.extra);
 			return e;
 		});
 		// Only meaningful alongside the views[] entries above.
@@ -146,6 +159,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 		obj.xlsxSource = { path: m.xlsxSource.path, ...(m.xlsxSource.sheet ? { sheet: m.xlsxSource.sheet } : {}) };
 	}
 
+	restore(obj, m.extra);
 	return obj;
 }
 

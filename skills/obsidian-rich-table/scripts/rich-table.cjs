@@ -9090,6 +9090,21 @@ function splitRangeStyleV2(model, rangeTarget, excludeRowId, excludeColId) {
 // src/tableVersion.ts
 var CURRENT_TABLE_VERSION = 3;
 
+// src/extra.ts
+function leftover(raw, known) {
+  const out = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (!known.includes(key)) out[key] = value;
+  }
+  return Object.keys(out).length > 0 ? out : void 0;
+}
+function restore(out, extra) {
+  if (!extra) return;
+  for (const [key, value] of Object.entries(extra)) {
+    if (!(key in out)) out[key] = value;
+  }
+}
+
 // src/parser.ts
 var AGG_TYPES = ["sum", "avg", "min", "max", "count"];
 function parseTable(source) {
@@ -9098,7 +9113,7 @@ function parseTable(source) {
   recomputeFormulas(model);
   return model;
 }
-function parseModelFields(yaml) {
+function parseModelFields(yaml, extraKnown = KNOWN_KEYS.table) {
   const columns = parseColumns(yaml?.columns);
   const rows = parseRows(yaml?.rows);
   const sort = parseSort(yaml?.sort);
@@ -9111,6 +9126,8 @@ function parseModelFields(yaml) {
   const viewHeight = parseViewSize(yaml?.viewHeight);
   const statusBarScrollWidth = parseViewSize(yaml?.statusBarScrollWidth);
   const zoom = parseZoom(yaml?.zoom);
+  const extra = yaml ? leftover(yaml, extraKnown) : void 0;
+  setAsideStrays(rows, columns);
   return {
     columns,
     rows,
@@ -9137,7 +9154,8 @@ function parseModelFields(yaml) {
     // pointing nowhere behaves exactly like it being absent (default table).
     ...typeof yaml?.activeViewId === "string" && views.some((v) => v.id === yaml.activeViewId) ? { activeViewId: yaml.activeViewId } : {},
     ...parseXlsxSource(yaml?.xlsxSource) ? { xlsxSource: parseXlsxSource(yaml?.xlsxSource) } : {},
-    ...tasks ? { tasks } : {}
+    ...tasks ? { tasks } : {},
+    ...extra ? { extra } : {}
   };
 }
 function parseTasksSource(raw) {
@@ -9158,11 +9176,13 @@ function parseWorkbook(source) {
   const sheets = yaml.sheets.map((raw) => parseSheet(raw, existingIds)).filter((s) => s !== null);
   if (sheets.length === 0) return null;
   const activeSheetId = typeof yaml.active_sheet === "string" && sheets.some((s) => s.id === yaml.active_sheet) ? yaml.active_sheet : sheets[0].id;
+  const extra = leftover(yaml, ["version", "title", "active_sheet", "sheets"]);
   return {
     version: 3,
     ...typeof yaml.title === "string" ? { title: yaml.title } : {},
     activeSheetId,
-    sheets
+    sheets,
+    ...extra ? { extra } : {}
   };
 }
 function parseSheet(raw, existingIds) {
@@ -9171,7 +9191,7 @@ function parseSheet(raw, existingIds) {
   if (typeof v.id !== "string") return null;
   const id = existingIds.has(v.id) ? genId("s", existingIds) : v.id;
   existingIds.add(id);
-  const sheet = { id, version: 2, ...parseModelFields(v) };
+  const sheet = { id, version: 2, ...parseModelFields(v, [...KNOWN_KEYS.table, "id", "name", "tabColor", "tabTextColor"]) };
   if (typeof v.name === "string") sheet.name = v.name;
   if (typeof v.tabColor === "string") sheet.tabColor = v.tabColor;
   if (typeof v.tabTextColor === "string") sheet.tabTextColor = v.tabTextColor;
@@ -9226,6 +9246,36 @@ function isTableYaml(yaml) {
   if (yaml.rows !== void 0) return Array.isArray(yaml.rows);
   return yaml.columns.some((c) => isRecord(c) && typeof c.id === "string");
 }
+function setAsideStrays(rows, columns) {
+  const ids2 = new Set(columns.map((c) => c.id));
+  for (const row of rows) {
+    const cells = {};
+    for (const key of Object.keys(row.cells)) {
+      if (ids2.has(key)) continue;
+      cells[key] = row.cells[key];
+      delete row.cells[key];
+    }
+    if (Object.keys(cells).length > 0) row.strayCells = cells;
+    if (row.formulas) {
+      const formulas = {};
+      for (const key of Object.keys(row.formulas)) {
+        if (ids2.has(key)) continue;
+        formulas[key] = row.formulas[key];
+        delete row.formulas[key];
+      }
+      if (Object.keys(formulas).length > 0) row.strayFormulas = formulas;
+      if (Object.keys(row.formulas).length === 0) delete row.formulas;
+    }
+  }
+}
+var KNOWN_KEYS = {
+  table: ["version", "columns", "rows", "merges", "styles", "title", "footer", "theme", "locked", "collapsed", "header", "wrap", "sort", "aggregate", "views", "freezeRows", "freezeCols", "viewWidth", "viewHeight", "statusBarMode", "statusBarScrollWidth", "zoom", "activeViewId", "xlsxSource", "tasks"],
+  column: ["id", "name", "hidden", "type", "width", "wrap", "align", "filter", "field"],
+  row: ["id", "cells", "hidden", "height", "formulas"],
+  merge: ["anchor", "end"],
+  style: ["target", "bg", "color", "bold", "italic", "size", "align"],
+  view: ["id", "type", "name", "kanban", "calendar"]
+};
 function parseColumns(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => {
@@ -9240,6 +9290,8 @@ function parseColumns(raw) {
     if (c.align === "left" || c.align === "center" || c.align === "right") col.align = c.align;
     if (Array.isArray(c.filter)) col.filter = c.filter.map((v) => String(v));
     if (typeof c.field === "string" && c.field !== "") col.field = c.field;
+    const extra = leftover(c, KNOWN_KEYS.column);
+    if (extra) col.extra = extra;
     return col;
   }).filter((c) => c !== null);
 }
@@ -9267,6 +9319,8 @@ function parseRows(raw) {
       }
       if (Object.keys(formulas).length > 0) row.formulas = formulas;
     }
+    const extra = leftover(r, KNOWN_KEYS.row);
+    if (extra) row.extra = extra;
     return row;
   }).filter((r) => r !== null);
 }
@@ -9276,7 +9330,10 @@ function parseMerges(raw) {
     if (typeof item !== "object" || item === null) return null;
     const m = item;
     if (typeof m.anchor !== "string" || typeof m.end !== "string") return null;
-    return { anchor: m.anchor, end: m.end };
+    const merge = { anchor: m.anchor, end: m.end };
+    const extra = leftover(m, KNOWN_KEYS.merge);
+    if (extra) merge.extra = extra;
+    return merge;
   }).filter((m) => m !== null);
 }
 function parseStyles(raw) {
@@ -9292,6 +9349,8 @@ function parseStyles(raw) {
     if (s.italic === true) rule.italic = true;
     if (typeof s.size === "number") rule.size = s.size;
     if (s.align === "left" || s.align === "center" || s.align === "right") rule.align = s.align;
+    const extra = leftover(s, KNOWN_KEYS.style);
+    if (extra) rule.extra = extra;
     return rule;
   }).filter((r) => r !== null);
 }
@@ -9338,6 +9397,8 @@ function parseViews(raw) {
       const dateColId = v.calendar.dateColId;
       if (typeof dateColId === "string") view.calendar = { dateColId };
     }
+    const extra = leftover(v, KNOWN_KEYS.view);
+    if (extra) view.extra = extra;
     return view;
   }).filter((v) => v !== null);
 }
@@ -9362,6 +9423,7 @@ function serializeWorkbook(workbook) {
   if (workbook.title) obj.title = workbook.title;
   obj.active_sheet = workbook.activeSheetId;
   obj.sheets = workbook.sheets.map(serializeSheet);
+  restore(obj, workbook.extra);
   return ["---", stringifyYaml(obj).trimEnd(), "---", ""].join("\n");
 }
 function serializeSheet(sheet) {
@@ -9385,6 +9447,7 @@ function serializeModelFields(m) {
       if (c.align) entry.align = c.align;
       if (c.filter && c.filter.length > 0) entry.filter = c.filter;
       if (c.field) entry.field = c.field;
+      restore(entry, c.extra);
       return entry;
     });
   }
@@ -9398,13 +9461,21 @@ function serializeModelFields(m) {
         const v = r.cells[col.id] ?? "";
         if (v !== "") cells[col.id] = v;
       }
+      for (const [key, v] of Object.entries(r.strayCells ?? {})) if (!(key in cells)) cells[key] = v;
       entry.cells = cells;
-      if (r.formulas && Object.keys(r.formulas).length > 0) entry.formulas = r.formulas;
+      const formulas = { ...r.formulas };
+      for (const [key, v] of Object.entries(r.strayFormulas ?? {})) if (!(key in formulas)) formulas[key] = v;
+      if (Object.keys(formulas).length > 0) entry.formulas = formulas;
+      restore(entry, r.extra);
       return entry;
     });
   }
   if (m.merges.length > 0) {
-    obj.merges = m.merges.map((mg) => ({ anchor: mg.anchor, end: mg.end }));
+    obj.merges = m.merges.map((mg) => {
+      const e = { anchor: mg.anchor, end: mg.end };
+      restore(e, mg.extra);
+      return e;
+    });
   }
   if (m.styles.length > 0) {
     obj.styles = m.styles.map((s) => {
@@ -9415,6 +9486,7 @@ function serializeModelFields(m) {
       if (s.italic) e.italic = true;
       if (s.size) e.size = s.size;
       if (s.align) e.align = s.align;
+      restore(e, s.extra);
       return e;
     });
   }
@@ -9439,6 +9511,7 @@ function serializeModelFields(m) {
       if (v.name) e.name = v.name;
       if (v.kanban) e.kanban = { groupByColId: v.kanban.groupByColId };
       if (v.calendar) e.calendar = { dateColId: v.calendar.dateColId };
+      restore(e, v.extra);
       return e;
     });
     if (m.activeViewId) obj.activeViewId = m.activeViewId;
@@ -9447,6 +9520,7 @@ function serializeModelFields(m) {
   if (m.xlsxSource) {
     obj.xlsxSource = { path: m.xlsxSource.path, ...m.xlsxSource.sheet ? { sheet: m.xlsxSource.sheet } : {} };
   }
+  restore(obj, m.extra);
   return obj;
 }
 

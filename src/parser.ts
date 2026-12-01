@@ -19,6 +19,7 @@ import { genId } from './idGen';
 import { recomputeFormulas } from './formula';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_DEFAULT } from './operations';
 import { CURRENT_TABLE_VERSION } from './tableVersion';
+import { leftover } from './extra';
 
 const AGG_TYPES: AggType[] = ['sum', 'avg', 'min', 'max', 'count'];
 
@@ -37,7 +38,7 @@ export function parseTable(source: string): TableModelV2 {
  * structurally identical to a single-sheet v2 table's, so there is nothing
  * multi-sheet-specific to special-case here.
  */
-function parseModelFields(yaml: Record<string, unknown> | null): Omit<TableModelV2, 'version'> {
+function parseModelFields(yaml: Record<string, unknown> | null, extraKnown: readonly string[] = KNOWN_KEYS.table): Omit<TableModelV2, 'version'> {
 	const columns = parseColumns(yaml?.columns);
 	const rows    = parseRows(yaml?.rows);
 	const sort    = parseSort(yaml?.sort);
@@ -50,6 +51,8 @@ function parseModelFields(yaml: Record<string, unknown> | null): Omit<TableModel
 	const viewHeight = parseViewSize(yaml?.viewHeight);
 	const statusBarScrollWidth = parseViewSize(yaml?.statusBarScrollWidth);
 	const zoom = parseZoom(yaml?.zoom);
+	const extra = yaml ? leftover(yaml, extraKnown) : undefined;
+	setAsideStrays(rows, columns);
 
 	return {
 		columns,
@@ -79,6 +82,7 @@ function parseModelFields(yaml: Record<string, unknown> | null): Omit<TableModel
 			? { activeViewId: yaml.activeViewId } : {}),
 		...(parseXlsxSource(yaml?.xlsxSource) ? { xlsxSource: parseXlsxSource(yaml?.xlsxSource) } : {}),
 		...(tasks ? { tasks } : {}),
+		...(extra ? { extra } : {}),
 	};
 }
 
@@ -118,11 +122,13 @@ export function parseWorkbook(source: string): WorkbookV3 | null {
 		? yaml.active_sheet
 		: sheets[0]!.id; // a workbook always has SOME active sheet — no "default" to fall back to
 
+	const extra = leftover(yaml, ['version', 'title', 'active_sheet', 'sheets']);
 	return {
 		version: 3,
 		...(typeof yaml.title === 'string' ? { title: yaml.title } : {}),
 		activeSheetId,
 		sheets,
+		...(extra ? { extra } : {}),
 	};
 }
 
@@ -144,7 +150,7 @@ function parseSheet(raw: unknown, existingIds: Set<string>): SheetDefV2 | null {
 	const id = existingIds.has(v.id) ? genId('s', existingIds) : v.id;
 	existingIds.add(id);
 
-	const sheet: SheetDefV2 = { id, version: 2, ...parseModelFields(v) };
+	const sheet: SheetDefV2 = { id, version: 2, ...parseModelFields(v, [...KNOWN_KEYS.table, 'id', 'name', 'tabColor', 'tabTextColor']) };
 	if (typeof v.name === 'string') sheet.name = v.name;
 	if (typeof v.tabColor === 'string') sheet.tabColor = v.tabColor;
 	if (typeof v.tabTextColor === 'string') sheet.tabTextColor = v.tabTextColor;
@@ -235,6 +241,40 @@ function isTableYaml(yaml: Record<string, unknown>): boolean {
 	return yaml.columns.some(c => isRecord(c) && typeof c.id === 'string');
 }
 
+/** Moves a row's cells and formulas under a column the table does not have to the row's strays, out of the way. */
+function setAsideStrays(rows: RowDefV2[], columns: ColumnDefV2[]): void {
+	const ids = new Set(columns.map(c => c.id));
+	for (const row of rows) {
+		const cells: Record<string, string> = {};
+		for (const key of Object.keys(row.cells)) {
+			if (ids.has(key)) continue;
+			cells[key] = row.cells[key]!;
+			delete row.cells[key];
+		}
+		if (Object.keys(cells).length > 0) row.strayCells = cells;
+		if (row.formulas) {
+			const formulas: Record<string, string> = {};
+			for (const key of Object.keys(row.formulas)) {
+				if (ids.has(key)) continue;
+				formulas[key] = row.formulas[key]!;
+				delete row.formulas[key];
+			}
+			if (Object.keys(formulas).length > 0) row.strayFormulas = formulas;
+			if (Object.keys(row.formulas).length === 0) delete row.formulas;
+		}
+	}
+}
+
+/** The keys each kind of object is read from; any other key is kept as it was (see extra.ts). */
+export const KNOWN_KEYS = {
+	table: ['version', 'columns', 'rows', 'merges', 'styles', 'title', 'footer', 'theme', 'locked', 'collapsed', 'header', 'wrap', 'sort', 'aggregate', 'views', 'freezeRows', 'freezeCols', 'viewWidth', 'viewHeight', 'statusBarMode', 'statusBarScrollWidth', 'zoom', 'activeViewId', 'xlsxSource', 'tasks'],
+	column: ['id', 'name', 'hidden', 'type', 'width', 'wrap', 'align', 'filter', 'field'],
+	row: ['id', 'cells', 'hidden', 'height', 'formulas'],
+	merge: ['anchor', 'end'],
+	style: ['target', 'bg', 'color', 'bold', 'italic', 'size', 'align'],
+	view: ['id', 'type', 'name', 'kanban', 'calendar'],
+} as const;
+
 function parseColumns(raw: unknown): ColumnDefV2[] {
 	if (!Array.isArray(raw)) return [];
 	return raw.map(item => {
@@ -249,6 +289,8 @@ function parseColumns(raw: unknown): ColumnDefV2[] {
 		if (c.align === 'left' || c.align === 'center' || c.align === 'right') col.align = c.align;
 		if (Array.isArray(c.filter))                             col.filter = c.filter.map(v => String(v));
 		if (typeof c.field === 'string' && c.field !== '')       col.field = c.field;
+		const extra = leftover(c, KNOWN_KEYS.column);
+		if (extra) col.extra = extra;
 		return col;
 	}).filter((c): c is ColumnDefV2 => c !== null);
 }
@@ -278,6 +320,8 @@ function parseRows(raw: unknown): RowDefV2[] {
 			}
 			if (Object.keys(formulas).length > 0) row.formulas = formulas;
 		}
+		const extra = leftover(r, KNOWN_KEYS.row);
+		if (extra) row.extra = extra;
 		return row;
 	}).filter((r): r is RowDefV2 => r !== null);
 }
@@ -288,7 +332,10 @@ function parseMerges(raw: unknown): MergeRangeV2[] {
 		if (typeof item !== 'object' || item === null) return null;
 		const m = item as Record<string, unknown>;
 		if (typeof m.anchor !== 'string' || typeof m.end !== 'string') return null;
-		return { anchor: m.anchor, end: m.end };
+		const merge: MergeRangeV2 = { anchor: m.anchor, end: m.end };
+		const extra = leftover(m, KNOWN_KEYS.merge);
+		if (extra) merge.extra = extra;
+		return merge;
 	}).filter((m): m is MergeRangeV2 => m !== null);
 }
 
@@ -305,6 +352,8 @@ function parseStyles(raw: unknown): StyleRuleV2[] {
 		if (s.italic === true)            rule.italic = true;
 		if (typeof s.size  === 'number')  rule.size  = s.size;
 		if (s.align === 'left' || s.align === 'center' || s.align === 'right') rule.align = s.align;
+		const extra = leftover(s, KNOWN_KEYS.style);
+		if (extra) rule.extra = extra;
 		return rule;
 	}).filter((r): r is StyleRuleV2 => r !== null);
 }
@@ -372,6 +421,8 @@ function parseViews(raw: unknown): ViewDefV2[] {
 			const dateColId = (v.calendar as Record<string, unknown>).dateColId;
 			if (typeof dateColId === 'string') view.calendar = { dateColId };
 		}
+		const extra = leftover(v, KNOWN_KEYS.view);
+		if (extra) view.extra = extra;
 		return view;
 	}).filter((v): v is ViewDefV2 => v !== null);
 }
