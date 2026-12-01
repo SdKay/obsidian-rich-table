@@ -3,13 +3,14 @@
  * layout and the visibility change together, before anything is measured, so nothing is placed against a layout
  * that is about to change.
  */
-import type { Component } from 'obsidian';
+
 import type { VisibleGeom } from './renderGeometry';
 import { isHoverPinned, onHoverUnpinned } from './renderHoverPin';
 import { isNoteScrolling, onNoteScrollEnd } from './noteScroll';
+import type { Scope } from './host';
 
 export interface RenderOverlaysContext {
-	component: Component | undefined;
+	scope: Scope | undefined;
 	/** The table has row/column selector strips (and the hover strips that come with them). */
 	hasSelectors: boolean;
 	/** The table has anything on its edges at all: the selector strips, or only the toolbar. */
@@ -22,7 +23,7 @@ export interface RenderOverlaysContext {
 }
 
 export function renderOverlays(ctx: RenderOverlaysContext): void {
-	const { component, hasSelectors, hasStrips, hooks, shell, root, table, reserveLeftPad } = ctx;
+	const { scope, hasSelectors, hasStrips, hooks, shell, root, table, reserveLeftPad } = ctx;
 	// ── Show/hide overlays on mouse enter/leave ───────────────────────────────
 	// With CSS Grid, root already includes all strip areas — hovering them fires
 	// enter/leave naturally. No viewport math or rAF throttling needed.
@@ -90,7 +91,7 @@ export function renderOverlays(ctx: RenderOverlaysContext): void {
 			if (isNoteScrolling()) { enterSkipped = true; return; }
 			onShellEnter();
 		});
-		component?.register(onNoteScrollEnd(() => {
+		scope?.register(onNoteScrollEnd(() => {
 			if (!enterSkipped) return;
 			enterSkipped = false;
 			if (shell.isConnected && shell.matches(':hover')) onShellEnter();
@@ -100,7 +101,7 @@ export function renderOverlays(ctx: RenderOverlaysContext): void {
 			if (isHoverPinned()) return;
 			hooks.hideEdgeStrips(); hooks.hideSelectors();
 		});
-		component?.register(onHoverUnpinned(() => {
+		scope?.register(onHoverUnpinned(() => {
 			if (!shell.matches(':hover')) { hooks.hideEdgeStrips(); hooks.hideSelectors(); }
 		}));
 		hooks.updateOuterFrame();

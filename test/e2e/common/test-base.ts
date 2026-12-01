@@ -279,7 +279,7 @@ export const test = base.extend<{
 					canAny: (types) => types.some(can),
 					run: (op) => { if (can(op.type)) window.__btOps.push(op); },
 				};
-				await R.renderTable(active, () => registry, root, {}, 'test.md', component, {
+				await R.renderTable(active, () => registry, root, R.shimHost(), {}, R.shimScope(component), 'test.md', {
 					edits,
 					cacheKey: cacheKey ?? 'test-cache-key', // needed by the cross-rebuild handoffs
 					getSingleClickEdit: () => !!singleClickEdit,

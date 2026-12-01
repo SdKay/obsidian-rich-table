@@ -1,4 +1,4 @@
-import { Component, Menu, setIcon } from 'obsidian';
+import { Menu, setIcon } from 'obsidian';
 import { t, hideRowsLabel, hideColsLabel, deleteRowsLabel, deleteColsLabel } from './i18n';
 import type { TableModelV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
@@ -12,6 +12,7 @@ import { pinHover, showMenuPinned } from './renderHoverPin';
 import type { TableEdits, TableOp, TableOpType } from './tableEdits';
 import { placePanel } from './panelPlace';
 import { MAX_INSERT_COUNT } from './operations';
+import type { Scope } from './host';
 
 export interface CellOpDef {
 	icon:    string;
@@ -100,7 +101,7 @@ export function buildAlignCellOp(
 }
 
 export interface CellPanelConfig {
-	component:       Component;
+	scope: Scope;
 	anchor:          HTMLElement;
 	els:             HTMLElement[];
 	styleTarget:     string;
@@ -242,7 +243,7 @@ export function clampPanelToViewport(
  * Returns a detach function — call it once the panel is closed some other
  * way (Apply/Clear button, etc.) so these listeners don't leak.
  */
-export function bindPanelDismiss(component: Component, panel: HTMLElement, onDismiss: () => void): () => void {
+export function bindPanelDismiss(scope: Scope, panel: HTMLElement, onDismiss: () => void): () => void {
 	let detach: (() => void) | null = null;
 	window.setTimeout(() => {
 		const outside = (evt: MouseEvent) => {
@@ -251,9 +252,9 @@ export function bindPanelDismiss(component: Component, panel: HTMLElement, onDis
 		const escKey = (evt: KeyboardEvent) => {
 			if (evt.key === 'Escape') { evt.stopPropagation(); onDismiss(); }
 		};
-		component.registerDomEvent(activeDocument, 'mousedown', outside);
-		component.registerDomEvent(activeDocument, 'click', outside);
-		component.registerDomEvent(activeDocument, 'keydown', escKey);
+		scope.registerDomEvent(activeDocument, 'mousedown', outside);
+		scope.registerDomEvent(activeDocument, 'click', outside);
+		scope.registerDomEvent(activeDocument, 'keydown', escKey);
 		detach = () => {
 			activeDocument.removeEventListener('mousedown', outside);
 			activeDocument.removeEventListener('click', outside);
@@ -270,7 +271,7 @@ export function openFilterPanel(
 	model: TableModelV2,
 	registry: ChoiceRegistry,
 	onStructuralOp: StructuralOpHandler,
-	component: Component,
+	scope: Scope,
 ): void {
 	closeActivePanel?.();
 
@@ -362,7 +363,7 @@ export function openFilterPanel(
 	closeActivePanel = doClose;
 	// Registering close() (not just unpin) is load-bearing, not just a safety
 	// net: bindPanelDismiss's outside-click/Escape listeners are registered on
-	// THIS component (registerDomEvent), so when the component unloads (note
+	// THIS scope (registerDomEvent), so when the scope unloads (note
 	// switch, or an unrelated write-back rebuilding this table into a fresh
 	// instance) those listeners are torn down too — but the panel's own <div>,
 	// parented to document.body rather than the table's containerEl, is never
@@ -373,7 +374,7 @@ export function openFilterPanel(
 	// separate unpin registration — and it's safe to call again later via a
 	// normal button/dismiss path (panel.remove()/detach()/unpin() are all
 	// idempotent).
-	component.register(close);
+	scope.register(close);
 
 	clearBtn.addEventListener('click', () => {
 		void onStructuralOp({ type: 'set-filter', colId: col.id, values: null });
@@ -390,7 +391,7 @@ export function openFilterPanel(
 	panel.addEventListener('keydown', (e: KeyboardEvent) => {
 		if (e.key === 'Enter') { e.preventDefault(); applyBtn.click(); }
 	});
-	detach = bindPanelDismiss(component, panel, close);
+	detach = bindPanelDismiss(scope, panel, close);
 
 	clampPanelToViewport(panel, ar, {
 		top: '--fp-top', left: '--fp-left', maxHeight: '--fp-maxh',
@@ -402,7 +403,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	// Close any panel that is currently open (restores preview styles on the old cells).
 	closeActivePanel?.();
 
-	const { component, anchor, els, existingStyle, inheritedStyle = {}, showTextColor, cellOps, kindSection, onApplyStyle } = config;
+	const { scope, anchor, els, existingStyle, inheritedStyle = {}, showTextColor, cellOps, kindSection, onApplyStyle } = config;
 
 	const saved = els.map(e => ({
 		bg:       e.style.getPropertyValue('background-color'),
@@ -600,7 +601,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	closeActivePanel = thisClose;
 	// Registering thisClose (not just unpin) is load-bearing, not just a safety
 	// net — see openFilterPanel's close() comment for the full reasoning: this
-	// component unloading (note switch, or an unrelated write-back rebuild)
+	// scope unloading (note switch, or an unrelated write-back rebuild)
 	// tears down bindPanelDismiss's Escape/outside-click listeners without
 	// ever removing the panel <div> itself (parented to document.body, outside
 	// the table's own containerEl), leaving it stuck on screen with nothing
@@ -608,7 +609,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	// click behaviour — treat an involuntary teardown as a cancel, not a
 	// silent commit of the live preview. thisClose already calls unpin()
 	// itself, so this one registration covers both.
-	component.register(thisClose);
+	scope.register(thisClose);
 	clearBtn?.addEventListener('click', () => { onApplyStyle(null, null, null, null, null); close(false); });
 	applyBtn?.addEventListener('click', () => {
 		onApplyStyle(
@@ -626,7 +627,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	panel.addEventListener('keydown', (evt: KeyboardEvent) => {
 		if (evt.key === 'Enter' && evt.target !== sizeInput) { evt.preventDefault(); applyBtn?.click(); }
 	});
-	detachGlobalListeners = bindPanelDismiss(component, panel, () => close(true));
+	detachGlobalListeners = bindPanelDismiss(scope, panel, () => close(true));
 
 	// Re-clamp now that the panel is fully populated — the fixed estimate used at
 	// creation time can't know the real height (cell-ops + style rows + footer).

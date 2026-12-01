@@ -1,4 +1,5 @@
 import type { App, Component } from 'obsidian';
+import { obsidianHost, scopeOf } from './obsidianHost';
 import type { BlockExportProvider, BlockExportRequest, BlockExportResult } from './blockExportApi';
 import type { ChoiceRegistry } from './choiceRegistry';
 import type { TableModelV2, WorkbookV3 } from './model';
@@ -69,7 +70,7 @@ async function exportBlock(host: BlockExportHost, request: BlockExportRequest): 
 		for (const sheet of sheetsOf(doc)) {
 			const el = screen.createDiv();
 			// A sheet with no column draws nothing, so it has no shell and is left out.
-			await renderTable(sheet.model, host.choiceRegistry, el, host.app, request.sourcePath, component);
+			await renderTable(sheet.model, host.choiceRegistry, el, obsidianHost(host.app), host.app, scopeOf(component), request.sourcePath);
 			const shell = el.querySelector<HTMLElement>('.bt-render-root-shell');
 			if (!shell) continue;
 			await styled(shell);

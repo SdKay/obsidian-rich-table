@@ -1,4 +1,5 @@
 import type { App, Component } from 'obsidian';
+import type { Scope } from './host';
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 
@@ -70,7 +71,7 @@ export function getMarkdownEditorClass(app: App): MarkdownEditorCtor | null {
 export interface NativeCellEditorOptions {
 	app: App;
 	host: HTMLElement;
-	owner: Component;
+	owner: Scope;
 	sourcePath: string;
 	value: string;
 	/** Enter / Escape / Tab as the cell sees them; return true to claim the key. */
@@ -126,7 +127,15 @@ export function mountNativeCellEditor(opts: NativeCellEditorOptions): NativeCell
 	};
 	const editor = new CellEditor(opts.app, opts.host, owner);
 	owner.editMode = editor;
-	opts.owner.addChild(editor);
+	// The editor lives as long as the table does, or until it is destroyed, whichever is first.
+	let alive = true;
+	const unload = () => {
+		if (!alive) return;
+		alive = false;
+		editor.unload();
+	};
+	editor.load();
+	opts.owner.register(unload);
 	editor.set(opts.value);
 
 	return {
@@ -137,7 +146,7 @@ export function mountNativeCellEditor(opts: NativeCellEditorOptions): NativeCell
 			const end = editor.cm.state.doc.length;
 			editor.cm.dispatch({ selection: { anchor: all ? 0 : end, head: end } });
 		},
-		destroy: () => opts.owner.removeChild(editor),
+		destroy: unload,
 	};
 }
 

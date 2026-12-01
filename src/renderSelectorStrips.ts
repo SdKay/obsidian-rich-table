@@ -3,7 +3,7 @@
  * and the row number. They select whole rows and columns, offer the operations for a selection, resize columns and
  * rows, and drag rows and columns (and summary rows) to a new place.
  */
-import { Menu, Notice, setIcon, type Component } from 'obsidian';
+import { Menu, Notice, setIcon } from 'obsidian';
 import type { AggType, TableModelV2 } from './model';
 import { aggLabel, deleteColsLabel, deleteRowsLabel, hideColsLabel, hideRowsLabel, t } from './i18n';
 import { canFreezeCols, canFreezeRows } from './operations';
@@ -26,6 +26,7 @@ import type { TableEdits, TableOpType } from './tableEdits';
 import { sameRowGeometry, stripsToRebuild, type RowGeometry, type StripAxis } from './stripRebuildPlan';
 import type { LayoutSync } from './layoutSync';
 import { columnWraps } from './wrap';
+import type { Scope } from './host';
 
 /** Every operation the strips can lead to; they are drawn when the table can do one of them. */
 export const SELECTOR_STRIP_OPS: readonly TableOpType[] = [
@@ -37,7 +38,7 @@ export const SELECTOR_STRIP_OPS: readonly TableOpType[] = [
 export interface RenderSelectorStripsContext {
 	model: TableModelV2;
 	getRegistry: () => ChoiceRegistry;
-	component: Component;
+	scope: Scope;
 	edits: TableEdits;
 	registry: ChoiceRegistry;
 	hooks: { hideSelectors: () => void; showSelectors: () => void; isEdgeStripsVisible: () => boolean; liftTitle: () => void; markStripsStale: (axis?: StripAxis) => void; prepareLayout: () => void; restoreLayout: () => void; repositionCtrlCol: (geom?: VisibleGeom) => void; repositionEdgeStrips: (geom?: VisibleGeom) => void; repositionSelectorStrips: (geom?: VisibleGeom) => void; stripCellBusy: () => boolean; updateOuterFrame: () => void };
@@ -56,7 +57,7 @@ export interface RenderSelectorStripsContext {
 }
 
 export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
-	const { model, getRegistry, component, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, reserveLeftPad, clearSel, autoFillOp, thead, tbody } = ctx;
+	const { model, getRegistry, scope, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, reserveLeftPad, clearSel, autoFillOp, thead, tbody } = ctx;
 	const TOP_STRIP_PAD = ctx.topStripPad;
 	// Drop-indicator helper shared by the strips' Ctrl/Cmd+drag
 	// reorder below — clears whatever the last drag frame drew before the next
@@ -95,7 +96,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 		if (edits.can('set-col-width')) model.columns.forEach((c, ci) => {
 			if (c.hidden) return;
 			const h = colTrack.createDiv({ cls: 'bt-sel-resize-col', attr: { 'aria-hidden': 'true' } });
-			setupColResize(h, table, ci, getRegistry, model, onStructuralOp, component, () => view.zoom);
+			setupColResize(h, table, ci, getRegistry, model, onStructuralOp, scope, () => view.zoom);
 			colResizeHandles.set(ci, h);
 		});
 		const rowResizeHandles = new Map<number, HTMLElement>();
@@ -106,7 +107,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 			bindResizeHandle(
 				h, table, `data-row="${displayIdx}"`, '--bt-row-height', 24,
 				(height) => void onStructuralOp({ type: 'set-row-height', rowId: row.id, height }),
-				component,
+				scope,
 				undefined,
 				() => view.zoom,
 			);
@@ -684,7 +685,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 		// direction (Google Sheets' own binding). Only ever moves by one
 		// adjacent step per keypress, matching move-row/move-col's own
 		// swap-with-neighbor semantics — never jumps to an absolute index.
-		component.registerDomEvent(activeDocument, 'keydown', (evt: KeyboardEvent) => {
+		scope.registerDomEvent(activeDocument, 'keydown', (evt: KeyboardEvent) => {
 			if (!evt.altKey || !evt.shiftKey || selAxis === null) return;
 			if (selI1 !== selI2) return; // only a single selected row/col has an unambiguous "one step"
 			const rowFloor = 1; // row 0 is the header, never a move target
@@ -902,7 +903,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 			rebuild(); // re-render strip cells with is-sel, keep table highlights
 
 			selectorPanel = openCellPanel({
-				component,
+				scope,
 				anchor, els,
 				styleTarget: target,
 				existingStyle: existing,
@@ -1050,7 +1051,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 		const settleAfterPointer = () => window.setTimeout(() => layoutSync.settle(), 0);
 		activeDocument.addEventListener('pointerup', settleAfterPointer, true);
 		activeDocument.addEventListener('pointercancel', settleAfterPointer, true);
-		component?.register(() => {
+		scope?.register(() => {
 			activeDocument.removeEventListener('pointerup', settleAfterPointer, true);
 			activeDocument.removeEventListener('pointercancel', settleAfterPointer, true);
 		});

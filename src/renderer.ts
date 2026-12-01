@@ -41,7 +41,8 @@ import { AUTOFIT_OFFSET, SEL_CELL, SEL_UNIT, VIEW_EDGE_GAP } from './selectorLay
 import { fillRuns } from './sequenceFill';
 import { shellStyled, whenStylesReady } from './stylesReady';
 import { colIndexToLetter } from './utils';
-import { App, Component, MarkdownRenderer } from 'obsidian';
+import type { App } from 'obsidian';
+import type { Host, Scope } from './host';
 
 export interface RenderTableOptions {
 	/** What the table can change and the one way to change it; nothing, when absent. */
@@ -80,9 +81,11 @@ export async function renderTable(
 	model: TableModelV2,
 	getRegistry: () => ChoiceRegistry,
 	container: HTMLElement,
+	host: Host,
+	/** Still here for the three things that need Obsidian's app (the fill dialog, link suggestions, the native editor); goes when they leave the renderer. */
 	app: App,
+	scope: Scope,
 	sourcePath: string,
-	component: Component,
 	options: RenderTableOptions = {},
 ): Promise<void> {
 	const { edits = NO_EDITS, actions = [], columnKinds = (col: ColumnDefV2) => columnTypeKinds(col, getRegistry()), rowJump, onRootReady, isSwapping, cacheKey, getSingleClickEdit, hiddenCtrlColButtons, forceStatusBarPinned } = options;
@@ -196,7 +199,7 @@ export async function renderTable(
 		// Each line is drawn like a cell's text and stays a line of its own: drawn together, Markdown would join
 		// consecutive lines into one paragraph.
 		for (const line of lines) {
-			await MarkdownRenderer.render(app, line, footerEl.createDiv({ cls: 'bt-table-footer-line' }), sourcePath, component);
+			await host.renderMarkdown(line, footerEl.createDiv({ cls: 'bt-table-footer-line' }), sourcePath, scope);
 		}
 		if (edits.can('set-footer')) {
 			footerEl.addClass('bt-text-editable');
@@ -303,7 +306,7 @@ export async function renderTable(
 	if (model.title) {
 		const titleEl = root.createDiv({ cls: 'bt-table-title' });
 		// Rendered like a cell's text, so a formula or a link in the title means what it does there.
-		await MarkdownRenderer.render(app, model.title, titleEl.createSpan(), sourcePath, component);
+		await host.renderMarkdown(model.title, titleEl.createSpan(), sourcePath, scope);
 		titleEl.setCssProps({ '--bt-title-sel-pad': `${SEL_UNIT}px` });
 		if (edits.can('set-title')) {
 			titleEl.addClass('bt-text-editable');
@@ -550,7 +553,7 @@ export async function renderTable(
 	layoutObserver.observe(root, { box: 'border-box' });
 	layoutObserver.observe(wrapper, { box: 'border-box' });
 	layoutObserver.observe(table);
-	component?.register(() => layoutObserver.disconnect());
+	scope.register(() => layoutObserver.disconnect());
 	/** A box only one consumer cares about (a scrollbar track) is watched by the same observer. */
 	const watchLayout = (el: HTMLElement) => { watchedBoxes.push(el); layoutObserver.observe(el); };
 
@@ -776,7 +779,7 @@ export async function renderTable(
 
 		const isHeaderSel = r1 === 0 && r2 === 0;
 		selectionPanel = openCellPanel({
-			component,
+			scope,
 			anchor,
 			els: selectedEls,
 			styleTarget: rangeTarget,
@@ -818,7 +821,7 @@ export async function renderTable(
 	const thead = table.createEl('thead');
 	if (rowSpace(model).hasHeader) {
 		await renderRow({
-			tr: thead.createEl('tr'), rowIdx: 0, model, occupied, registry, getRegistry, app, sourcePath, component, isHeader: true,
+			tr: thead.createEl('tr'), rowIdx: 0, model, occupied, registry, getRegistry, host, app, sourcePath, scope, isHeader: true,
 			edits, merges, styleOf, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 		});
 	}
@@ -832,12 +835,12 @@ export async function renderTable(
 
 	// ── Row/cell hover highlight (merge-aware) (renderHover.ts) ──
 	const { resetHover } = renderHover({
-		component, table, sel, clearSel, isSelectionPanelOpen: () => selectionPanel !== null, removeSelectionPanel,
+		scope, table, sel, clearSel, isSelectionPanelOpen: () => selectionPanel !== null, removeSelectionPanel,
 	});
 
 	// ── Keyboard cell navigation, Selected state (see cellNav.ts) (renderKeyboard.ts) ──
 	renderKeyboard({
-		model, component, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell,
+		model, scope, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell,
 	});
 
 	// ── Table body ───────────────────────────────────────────────────────────
@@ -897,7 +900,7 @@ export async function renderTable(
 			// its DOM parent changes, so rowspan never has to cross into tbody.
 			const tr = displayIdx < headerRowSpan ? thead.createEl('tr') : tbody.createEl('tr');
 			await renderRow({
-				tr, rowIdx: displayIdx, model, occupied, registry, getRegistry, app, sourcePath, component, isHeader: false,
+				tr, rowIdx: displayIdx, model, occupied, registry, getRegistry, host, app, sourcePath, scope, isHeader: false,
 				edits, merges, styleOf, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 				onEnterFormulaMode: (insertText) => formulaPick.enter(insertText),
 				onExitFormulaMode: () => formulaPick.exit(),
@@ -978,12 +981,12 @@ export async function renderTable(
 
 	// ── Row / column selector strips (renderSelectorStrips.ts) ──
 	renderSelectorStrips({
-		model, getRegistry, component, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, topStripPad: TOP_STRIP_PAD, reserveLeftPad, clearSel, autoFillOp, thead, tbody,
+		model, getRegistry, scope, edits, registry, hooks, root, view, wrapper, table, computeVisibleGeom, layoutSync, topStripPad: TOP_STRIP_PAD, reserveLeftPad, clearSel, autoFillOp, thead, tbody,
 	});
 
 	// ── Show/hide overlays on mouse enter/leave (renderOverlays.ts) ──
 	renderOverlays({
-		component, hasSelectors, hasStrips, hooks, shell, root, table, reserveLeftPad,
+		scope, hasSelectors, hasStrips, hooks, shell, root, table, reserveLeftPad,
 	});
 
 }

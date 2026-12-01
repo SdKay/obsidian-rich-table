@@ -3,7 +3,7 @@
  * The keys are taken only while this table has a Selected cell, so a table the user has not clicked into never
  * swallows a keystroke meant for the note.
  */
-import { Notice, type Component } from 'obsidian';
+import { Notice } from 'obsidian';
 import type { TableModelV2 } from './model';
 import type { CellChangeHandler } from './renderTypes';
 import type { TableEdits } from './tableEdits';
@@ -13,10 +13,11 @@ import { triggerPrimaryAction } from './renderCell';
 import { parseHtmlTableWithMerges, parseMarkdownPipeTable } from './renderClipboard';
 import { colId, resolveCellValue, rowId } from './renderGridHelpers';
 import { getActiveCellMenu } from './renderHoverPin';
+import type { Scope } from './host';
 
 export interface RenderKeyboardContext {
 	model: TableModelV2;
-	component: Component;
+	scope: Scope;
 	edits: TableEdits;
 	onCellChange: CellChangeHandler;
 	occupied: Set<string>;
@@ -27,7 +28,7 @@ export interface RenderKeyboardContext {
 }
 
 export function renderKeyboard(ctx: RenderKeyboardContext): void {
-	const { model, component, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell } = ctx;
+	const { model, scope, edits, onCellChange, occupied, table, sel, effectiveSelRect, selectCell } = ctx;
 	// ── Keyboard cell navigation, Selected state (see cellNav.ts) ────────────
 	// Registered on the document, but gated on this table having exactly one
 	// Selected cell — so a table the user hasn't clicked into never swallows a
@@ -72,7 +73,7 @@ export function renderKeyboard(ctx: RenderKeyboardContext): void {
 		edits.run({ type: 'paste-values', anchorRowId, anchorColId, values, merges: parsed?.merges });
 	};
 
-	component.registerDomEvent(activeDocument, 'keydown', (evt: KeyboardEvent) => {
+	scope.registerDomEvent(activeDocument, 'keydown', (evt: KeyboardEvent) => {
 		if (!sel.start || !sel.end) return;
 		if (!table.isConnected) return;
 

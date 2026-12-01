@@ -1,4 +1,5 @@
 import { Component, Keymap, TFile, type App, type PaneType } from 'obsidian';
+import { obsidianHost, scopeOf } from './obsidianHost';
 import type { TableModelV2, WorkbookV3 } from './model';
 import { renderTable } from './renderer';
 import { renderSheetTabBar } from './renderSheetTabs';
@@ -247,7 +248,7 @@ export class XlsxFileViewer extends Component {
 		this.shownSheetId = workbook ? (workbook.activeSheetId ?? workbook.sheets[0]?.id ?? null) : null;
 
 		const hasTabs = !!workbook && workbook.sheets.length > 1;
-		await renderTable(active, () => this.host.choiceRegistry, tmp, this.host.app, file.path, this, {
+		await renderTable(active, () => this.host.choiceRegistry, tmp, obsidianHost(this.host.app), this.host.app, scopeOf(this), file.path, {
 			cacheKey: this.cacheKey,
 			forceStatusBarPinned: hasTabs,
 		});

@@ -1,9 +1,10 @@
-import type { Component } from 'obsidian';
+
 import type { TableModelV2 } from './model';
 import type { ChoiceRegistry } from './choiceRegistry';
 import type { StructuralOpHandler } from './renderTypes';
 import { colMinWidth, colRightX, colWidthOf, freezeColWidths, setFrozenColWidth } from './renderAutofit';
 import { ownCells, ownCols } from './renderOwnScope';
+import type { Scope } from './host';
 
 /**
  * Wire a handle element to resize column `colIdx`: hover/drag indicator line, live width update, double-click
@@ -18,7 +19,7 @@ export function setupColResize(
 	getRegistry: () => ChoiceRegistry,
 	model: TableModelV2,
 	onStructuralOp: StructuralOpHandler,
-	component: Component | undefined,
+	scope: Scope | undefined,
 	/** Read on every event: the zoom slider changes the zoom live, without a re-render. */
 	getZoom: () => number,
 ): void {
@@ -32,7 +33,7 @@ export function setupColResize(
 	let colLine: HTMLElement | null = null;
 	let colDragging = false;
 	const hideColLine = () => { colLine?.remove(); colLine = null; };
-	component?.register(hideColLine);
+	scope?.register(hideColLine);
 
 	// Appended as a sibling of `tbl` inside .bt-table-content-row (positioned
 	// relative to it — see the CSS), not document.body: this makes the line
@@ -149,7 +150,7 @@ export function bindResizeHandle(
 	cssVar: string,
 	minSize: number,
 	onCommit: (size: number) => void,
-	component: Component,
+	scope: Scope,
 	onDrag: (() => void) | undefined,
 	/** Read on every event: the zoom slider changes the zoom live, without a re-render. */
 	getZoom: () => number,
@@ -158,7 +159,7 @@ export function bindResizeHandle(
 	let rowLine: HTMLElement | null = null;
 	let rowDragging = false;
 	const hideRowLine = () => { rowLine?.remove(); rowLine = null; };
-	component.register(hideRowLine);
+	scope.register(hideRowLine);
 
 	// Clicks on the seam must not bubble to the cell's click-to-edit handler
 	handle.addEventListener('click', e => e.stopPropagation());

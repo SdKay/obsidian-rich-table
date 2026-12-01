@@ -2,11 +2,12 @@
  * The highlight of the row and the column under the pointer, drawn as an inset shadow so it follows merged cells.
  * It is not drawn while the note scrolls cells past a still pointer, nor while a range is being selected.
  */
-import type { Component } from 'obsidian';
+
 import { isNoteScrolling } from './noteScroll';
+import type { Scope } from './host';
 
 export interface RenderHoverContext {
-	component: Component;
+	scope: Scope;
 	table: HTMLTableElement;
 	sel: { start: { row: number; col: number } | null };
 	clearSel: () => void;
@@ -16,7 +17,7 @@ export interface RenderHoverContext {
 }
 
 export function renderHover(ctx: RenderHoverContext): { resetHover: () => void } {
-	const { component, table, sel, clearSel, isSelectionPanelOpen, removeSelectionPanel } = ctx;
+	const { scope, table, sel, clearSel, isSelectionPanelOpen, removeSelectionPanel } = ctx;
 	// ── Row/cell hover highlight (merge-aware) ──────────────────────────────
 	// Can't be native CSS :hover: a rowspanned cell's <td> physically lives in only
 	// the FIRST <tr> it visually spans, so `tr:hover` alone can never light up
@@ -130,7 +131,7 @@ export function renderHover(ctx: RenderHoverContext): { resetHover: () => void }
 	// .bt-table-wrapper in the DOM, so without this a click on one of its own
 	// buttons (e.g. select-all, below) would bubble here and immediately
 	// clear the very selection/panel that button just opened.
-	component.registerDomEvent(activeDocument, 'click', (evt: MouseEvent) => {
+	scope.registerDomEvent(activeDocument, 'click', (evt: MouseEvent) => {
 		if (!isSelectionPanelOpen() && !sel.start) return;
 		if (!(evt.target as HTMLElement).closest('.bt-table-wrapper, .bt-cell-panel, .bt-ctrl-col')) {
 			removeSelectionPanel();

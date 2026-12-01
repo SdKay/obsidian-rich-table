@@ -1,4 +1,4 @@
-import type { App, Component } from 'obsidian';
+import type { App } from 'obsidian';
 import { WikilinkInputSuggest } from './wikilinkInputSuggest';
 import type { CellChangeHandler, EditNavigateHandler, EditNavigateMove, StructuralOpHandler } from './renderTypes';
 import { registerLiveEdit, clearLiveEdit } from './renderEditHandoff';
@@ -8,6 +8,7 @@ import { decidePaste, insertPlainText, payloadOf, takePlainPaste, type Clipboard
 import { trackCellContextMenu } from './renderEditorMenu';
 import { mountNativeCellEditor } from './nativeCellEditor';
 import { backspaceInList, continueList, listStartAnyNumber, renumberLists } from './cellList';
+import type { Scope } from './host';
 
 /** The text with its numbered lists numbered the way they are shown, so what is stored and what is seen agree. */
 const numberedAsShown = (text: string): string => renumberLists(text, listStartAnyNumber());
@@ -253,7 +254,7 @@ export function enterNativeEditMode(
 	colIdx: number,
 	app: App,
 	sourcePath: string,
-	component: Component,
+	scope: Scope,
 	onCellChange: CellChangeHandler,
 	onEditNavigate?: EditNavigateHandler,
 	cacheKey?: string,
@@ -285,7 +286,7 @@ export function enterNativeEditMode(
 	};
 	const keepDraft = () => { draft = editor?.getValue() ?? draft; };
 	const editor = mountNativeCellEditor({
-		app, host, owner: component, sourcePath, value: initialText ?? rawValue,
+		app, host, owner: scope, sourcePath, value: initialText ?? rawValue,
 		onChange: keepDraft,
 		onKey: key => {
 			if (key === 'Escape') finish(false, 'stay');

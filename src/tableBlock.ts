@@ -7,6 +7,7 @@ import type { CtrlColButtonId, SheetDefV2, TableModelV2, WorkbookV3 } from './mo
 import { parseTable, parseSource, readBlock } from './parser';
 import { serializeTable, serializeWorkbook } from './serializer';
 import { renderTable } from './renderer';
+import { obsidianHost, scopeOf } from './obsidianHost';
 import { applyStructuralOpV2, type StructuralOpV2 } from './operations';
 import { applyWorkbookOp, isWorkbookOp, type WorkbookOpV2 } from './workbookOperations';
 import { renderSheetTabBar } from './renderSheetTabs';
@@ -375,9 +376,10 @@ export class TableBlock extends MarkdownRenderChild {
 					shown === active.theme ? model : { ...model, theme: shown },
 					() => this.plugin.choiceRegistry,
 					tmp,
+					obsidianHost(this.plugin.app),
 					this.plugin.app,
+					scopeOf(this),
 					this.sourcePath,
-					this,
 					{
 						edits, actions, hiddenCtrlColButtons,
 						columnKinds: blockSource?.columnKinds?.bind(blockSource),
@@ -716,7 +718,7 @@ export class TableBlock extends MarkdownRenderChild {
 		const previewEls = new Map<string, HTMLElement>();
 		const pending: Promise<void>[] = [];
 		const draw = (el: HTMLElement, model: TableModelV2) =>
-			renderTable(model, () => this.plugin.choiceRegistry, el, this.plugin.app, this.sourcePath, this);
+			renderTable(model, () => this.plugin.choiceRegistry, el, obsidianHost(this.plugin.app), this.plugin.app, scopeOf(this), this.sourcePath);
 		for (const e of entries) {
 			if ('hint' in e.preview) {
 				// No table content exists to preview before a file is even chosen —

@@ -1,4 +1,4 @@
-import { App, Component, MarkdownRenderer, Menu, setIcon } from 'obsidian';
+import { App, Menu, setIcon } from 'obsidian';
 import { t, sortActiveLabel, typeLabel, hiddenColsLabel } from './i18n';
 import type { ColumnDefV2, TableModelV2 } from './model';
 import { FORMULA_ERROR_CODES } from './formula';
@@ -7,6 +7,7 @@ import type { ChoiceRegistry } from './choiceRegistry';
 import type { CellChangeHandler, EditNavigateHandler } from './renderTypes';
 import type { ColumnKinds } from './columnKind';
 import type { TableEdits } from './tableEdits';
+import type { Host, Scope } from './host';
 import { rowId, colId, getMergeOrigin, isRowFiltered, splitChoices, type ResolvedMerge } from './renderGridHelpers';
 import {
 	cellEffectiveStyle, cellInheritedStyle, buildCellStyleContext,
@@ -114,9 +115,10 @@ export interface RenderRowOptions {
 	occupied:        Set<string>;
 	registry:        ChoiceRegistry;
 	getRegistry:     () => ChoiceRegistry;
+	host:            Host;
 	app:             App;
 	sourcePath:      string;
-	component:       Component;
+	scope: Scope;
 	isHeader:        boolean;
 	/** What the table can change; every control in a cell asks it about the operation it would emit. */
 	edits:           TableEdits;
@@ -144,7 +146,7 @@ export interface RenderRowOptions {
 
 export async function renderRow(options: RenderRowOptions): Promise<void> {
 	const {
-		tr, rowIdx, model, occupied, registry, getRegistry, app, sourcePath, component, isHeader,
+		tr, rowIdx, model, occupied, registry, getRegistry, host, app, sourcePath, scope, isHeader,
 		edits, merges, styleOf, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 		onEnterFormulaMode, onExitFormulaMode,
 	} = options;
@@ -233,12 +235,12 @@ export async function renderRow(options: RenderRowOptions): Promise<void> {
 
 		if (isHeader) {
 			await renderHeaderCell({
-				el, value, col, colIdx, getRegistry, app, sourcePath, model, component,
+				el, value, col, colIdx, getRegistry, host, app, sourcePath, model, scope,
 				edits, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 			});
 		} else {
 			await renderDataCell({
-				el, value, col, rowIdx, colIdx, registry, app, sourcePath, component, model,
+				el, value, col, rowIdx, colIdx, registry, host, app, sourcePath, scope, model,
 				edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate,
 				onEnterFormulaMode, onExitFormulaMode,
 			});
@@ -253,10 +255,11 @@ export interface RenderHeaderCellOptions {
 	col:             ColumnDefV2;
 	colIdx:          number;
 	getRegistry:     () => ChoiceRegistry;
+	host:            Host;
 	app:             App;
 	sourcePath:      string;
 	model:           TableModelV2;
-	component:       Component;
+	scope: Scope;
 	edits:           TableEdits;
 	onCellChange:    CellChangeHandler;
 	columnKinds:     (col: ColumnDefV2) => ColumnKinds;
@@ -273,7 +276,7 @@ const HEADER_PANEL_OPS = [
 
 async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void> {
 	const {
-		el, value, col, colIdx, getRegistry, app, sourcePath, model, component,
+		el, value, col, colIdx, getRegistry, host, app, sourcePath, model, scope,
 		edits, onCellChange, columnKinds, cacheKey, getSingleClickEdit, onEditNavigate,
 	} = options;
 	const run = edits.run;
@@ -301,7 +304,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 	// The name goes through the same renderer as a cell's text, so a formula, a link or bold means the same in both.
 	const name = textSpan.createSpan({ cls: 'bt-th-name' });
 	if (value.trim() === '') name.appendText('\u00a0');
-	else await MarkdownRenderer.render(app, value, name, sourcePath, component);
+	else await host.renderMarkdown(value, name, sourcePath, scope);
 
 	const openPanel = (_evt: MouseEvent) => {
 		if (!edits.canAny(HEADER_PANEL_OPS)) return;
@@ -344,7 +347,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 				action: () => copyRangeAsMarkdown(model, 0, 0, colIdx, colIdx) },
 		], edits);
 		openCellPanel({
-			component,
+			scope,
 			anchor: el,
 			els: [el],
 			styleTarget: `header.${col.id}`,
@@ -441,7 +444,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 		filterBtn.addEventListener('click', (e: MouseEvent) => {
 			e.stopPropagation();
 			e.preventDefault();
-			openFilterPanel(el, colIdx, model, getRegistry(), run, component);
+			openFilterPanel(el, colIdx, model, getRegistry(), run, scope);
 		});
 	}
 
@@ -500,9 +503,10 @@ export interface RenderDataCellOptions {
 	rowIdx:          number;
 	colIdx:          number;
 	registry:        ChoiceRegistry;
+	host:            Host;
 	app:             App;
 	sourcePath:      string;
-	component:       Component;
+	scope: Scope;
 	model:           TableModelV2;
 	edits:           TableEdits;
 	onCellChange:    CellChangeHandler;
@@ -515,18 +519,18 @@ export interface RenderDataCellOptions {
 
 async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 	const {
-		el, value, col, rowIdx, colIdx, registry, app, sourcePath, component, model,
+		el, value, col, rowIdx, colIdx, registry, host, app, sourcePath, scope, model,
 		edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate,
 		onEnterFormulaMode, onExitFormulaMode,
 	} = options;
 	const trimmed = value.trim();
 	const editable = edits.can('set-cell-content');
 	const openPanel = (style: { showTextColor: boolean; showBoldItalic?: boolean }) =>
-		openDataCellPanel(el, rowIdx, colIdx, model, component, edits, style);
+		openDataCellPanel(el, rowIdx, colIdx, model, scope, edits, style);
 
 	// Special type: date picker
 	if (col.type === 'date') {
-		renderDateCell(el, trimmed, rowIdx, colIdx, model, component, edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate);
+		renderDateCell(el, trimmed, rowIdx, colIdx, model, scope, edits, onCellChange, cacheKey, getSingleClickEdit, onEditNavigate);
 		return;
 	}
 
@@ -623,7 +627,7 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 		pill.setAttribute('aria-label', `Formula error: ${trimmed}`);
 		pill.setAttribute('data-tooltip-position', 'top');
 	} else if (trimmed) {
-		await MarkdownRenderer.render(app, trimmed, el, sourcePath, component);
+		await host.renderMarkdown(trimmed, el, sourcePath, scope);
 		// Ticking a task writes the cell's own text. The task is found from whatever was pressed, since a theme or a
 		// plugin may hide the checkbox and draw a stand-in of its own.
 		el.addEventListener('click', (evt: MouseEvent) => {
@@ -729,7 +733,7 @@ async function renderDataCell(options: RenderDataCellOptions): Promise<void> {
 	/** Plain text cells only: a formula cell keeps the built-in editor, which owns formula mode. */
 	const tryNativeEdit = (draft?: string, seedChar?: string): boolean =>
 		nativeEditorEnabled() && !seedChar && !existingFormula && editable
-		&& enterNativeEditMode(el, value, rowIdx, colIdx, app, sourcePath, component, onCellChange, onEditNavigate, cacheKey, draft);
+		&& enterNativeEditMode(el, value, rowIdx, colIdx, app, sourcePath, scope, onCellChange, onEditNavigate, cacheKey, draft);
 
 	const openDataPanel = () => { if (!el.hasClass('bt-editing')) openPanel({ showTextColor: true }); };
 
@@ -778,7 +782,7 @@ function renderDateCell(
 	rowIdx: number,
 	colIdx: number,
 	model: TableModelV2,
-	component: Component,
+	scope: Scope,
 	edits: TableEdits,
 	onCellChange: CellChangeHandler,
 	cacheKey?: string,
@@ -795,7 +799,7 @@ function renderDateCell(
 	}
 
 	const openDatePanel = () => {
-		if (!el.hasClass('bt-editing')) openDataCellPanel(el, rowIdx, colIdx, model, component, edits, { showTextColor: true });
+		if (!el.hasClass('bt-editing')) openDataCellPanel(el, rowIdx, colIdx, model, scope, edits, { showTextColor: true });
 	};
 	const editable = edits.can('set-cell-content');
 
@@ -828,13 +832,13 @@ function renderDateCell(
 
 /** The panel for one data cell: what the table can do to it, and its style when the table can change that. */
 function openDataCellPanel(
-	el: HTMLElement, rowIdx: number, colIdx: number, model: TableModelV2, component: Component, edits: TableEdits,
+	el: HTMLElement, rowIdx: number, colIdx: number, model: TableModelV2, scope: Scope, edits: TableEdits,
 	style: { showTextColor: boolean; showBoldItalic?: boolean },
 ): void {
 	if (!edits.canAny(DATA_CELL_PANEL_OPS)) return;
 	const { sTarget, exactTarget, isMerge, rangeRule, applyStyle } = buildCellStyleContext(rowIdx, colIdx, model, edits.run);
 	openCellPanel({
-		component,
+		scope,
 		anchor: el, els: [el],
 		styleTarget: sTarget,
 		existingStyle: cellEffectiveStyle(model, rowIdx, colIdx),
