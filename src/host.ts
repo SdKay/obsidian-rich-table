@@ -89,10 +89,12 @@ export interface Host {
 	/** Puts the icon `name` (a Lucide name) into `el`. */
 	icon(el: HTMLElement, name: string): void;
 
-	/** Where a click with these modifiers asks to open. Without it every open is `current`. */
+	/**
+	 * Where a click with these modifiers asks to open, for the links the table draws itself (the jump from a row to the
+	 * place it came from). A link inside a cell's markdown is the host's own to follow, as the host drew it. Without this
+	 * every open is `current`.
+	 */
 	openTarget?(evt: MouseEvent): OpenTarget;
-	/** Puts text on the clipboard. Without it the renderer uses `navigator.clipboard`. */
-	copyText?(text: string): Promise<void>;
 
 	/** Asks how to fill `count` cells and hands the finished values to `onFill`. Without it the table offers no fill dialog. */
 	fillDialog?(count: number, onFill: (values: string[]) => void): void;
