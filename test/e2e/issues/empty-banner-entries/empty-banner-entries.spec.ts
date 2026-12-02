@@ -139,6 +139,18 @@ test('the picker closes when the pointer goes away, and the preview returns to t
 	expect(await activeKind(page)).toBe('content');
 });
 
+test('a picker still open when the block is rebuilt goes with it', async ({ page, renderBlock }) => {
+	const b = await renderBlock('');
+	await blankButton(page).hover();
+	await expect(page.locator('.bt-grid-picker')).toBeVisible();
+	// The picker is drawn on the page itself, outside the block, so only the block's own end can remove it. The pointer
+	// stays where it is, which is over the button of the rebuilt block too and would open a picker of its own there; so
+	// the button is made unreachable for the pointer first, which closes nothing.
+	await page.addStyleTag({ content: '.bt-template-btn { pointer-events: none !important; }' });
+	await b.reprocess();
+	await expect(page.locator('.bt-grid-picker')).toHaveCount(0);
+});
+
 test('choosing a size in the picker writes a table of that size into the note', async ({ page, renderBlock }) => {
 	await renderBlock('');
 	await blankButton(page).hover();

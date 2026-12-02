@@ -1,4 +1,4 @@
-import { Component } from 'obsidian';
+import type { Scope } from './host';
 import { t, gridSizeCaption } from './i18n';
 import { clampPanelToViewport, bindPanelDismiss } from './renderPanel';
 
@@ -9,7 +9,8 @@ const MAX_GRID_COLS = 8;
 const MAX_CUSTOM_SIZE = 50;
 
 export interface GridSizePickerOptions {
-	component: Component;
+	/** What closes the picker if the table goes first. */
+	scope: Scope;
 	/** Element the picker is positioned below (falls back to above/clamped if
 	 *  there's no room — see clampPanelToViewport). */
 	anchor: HTMLElement;
@@ -19,7 +20,7 @@ export interface GridSizePickerOptions {
 	 *  (e.g. the empty-block banner's preview area) without waiting for confirm. */
 	onHover?: (rows: number, cols: number) => void;
 	/** Called whenever the picker closes, for any reason (confirm, dismiss,
-	 *  Escape, or a teardown via the belt-and-suspenders `component.register`
+	 *  Escape, or a teardown via the belt-and-suspenders `scope.register`
 	 *  below) — lets a caller that changed some UI state to open this (e.g. the
 	 *  empty-block banner locking its live preview to "blank table") restore it
 	 *  once the picker is gone, regardless of how it closed. */
@@ -68,7 +69,7 @@ export interface GridSizePickerOptions {
  * geometric reason.
  */
 export function openGridSizePicker(opts: GridSizePickerOptions): void {
-	const { component, anchor, onConfirm, onHover, onClose } = opts;
+	const { scope, anchor, onConfirm, onHover, onClose } = opts;
 
 	const panel = activeDocument.body.createDiv({ cls: 'bt-grid-picker' });
 	const ar = anchor.getBoundingClientRect();
@@ -208,11 +209,11 @@ export function openGridSizePicker(opts: GridSizePickerOptions): void {
 		}
 	});
 
-	const detach = bindPanelDismiss(component, panel, close);
+	const detach = bindPanelDismiss(scope, panel, close);
 	// Belt-and-suspenders: if the empty-block banner that opened this picker gets
 	// torn down (e.g. the block stops being empty from elsewhere) before the user
 	// acts, nothing else would call close() — leaking the panel and its listeners.
-	component.register(() => panel.remove());
+	scope.register(() => panel.remove());
 
 	clampPanelToViewport(panel, ar, {
 		top: '--bt-gp-top', left: '--bt-gp-left', maxHeight: '--bt-gp-maxh',
