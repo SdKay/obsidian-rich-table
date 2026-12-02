@@ -26,8 +26,8 @@ import { BUILTIN_TEMPLATES } from './templates/index';
 import { displayTheme, resolveDefaultTheme } from './themes';
 import { editPolicy } from './editPolicy';
 import { settleRenderedTables } from './renderAutofit';
-import { markSpans, markableText, stripSearchMarks, type Marked } from './searchHighlight';
-import { matchText } from './searchMatch';
+import { stripSearchMarks } from './searchHighlight';
+import { SearchMarks } from './searchMarks';
 import type { MatchOptions } from './richSearchApi';
 import { isBlockAnchor, type BlockAnchor } from './blockExtract';
 import { revealCell } from './searchReveal';
@@ -197,10 +197,24 @@ export class TableBlock extends MarkdownRenderChild {
 	private blockSourceKind: SourceKind | null = null;
 	// The marks the search panel's query has put on this block's cells, and the query that came with the
 	// hit it was opened from (used only by a Rich Search that cannot say when a search ends).
-	private clearSearchMarks: (() => void) | null = null;
-	/** The marks of each cell, kept so the bright one can move without marking again. */
-	private markedCells = new Map<HTMLElement, Marked>();
-	private brightCell: HTMLElement | null = null;
+	private readonly marks = new SearchMarks(this.plugin.searchPanel, {
+		path: () => this.sourcePath,
+		cells: () => {
+			const root = this.containerEl.querySelector<HTMLElement>('.bt-render-root');
+			if (!root) return [];
+			// Cells of a table nested in one of ours belong to that block.
+			return Array.from(root.querySelectorAll<HTMLElement>('table.bt-table')).flatMap(table => (belongsToRoot(table, root) ? ownCells(table) : []));
+		},
+		fallbackQuery: () => this.hitQuery,
+		openedCell: hit => {
+			// It is this block's only when the fence line is the same, so another block of the note, even with an equal
+			// anchor, stays dimmed.
+			if (!hit.block || this.isNested || hit.path !== this.sourcePath || hit.block.fromLine !== this.fenceLine) return null;
+			const root = this.containerEl.querySelector<HTMLElement>('.bt-render-root');
+			return root ? this.openedCell(root, hit.block.anchor) : null;
+		},
+	});
+	/** The query that came with the hit. Marks follow the panel's own query; this is only used when it has none. */
 	private hitQuery: MatchOptions | null = null;
 	// The sheet a search hit asked to see. Applied on every draw of this instance and never written to the
 	// note by itself; a later edit on that sheet saves it as the active one, as any edit would.
@@ -224,7 +238,7 @@ export class TableBlock extends MarkdownRenderChild {
 		this.register(() => { liveInstances.delete(this); });
 		// Registered once here: reads the CURRENT watcher at unload time.
 		this.register(() => { this.blockSource?.dispose(); this.blockSource = null; });
-		this.register(this.plugin.searchPanel.follow(change => { if (change === 'hit') this.moveBright(); else this.syncSearchMarks(); }));
+		this.register(this.plugin.searchPanel.follow(change => { if (change === 'hit') this.marks.moveBright(); else this.marks.sync(); }));
 		// A nested table's cacheKey (main.ts) is unique per mount — nothing will
 		// ever look it up again after THIS instance is done with it, unlike a
 		// top-level table's stable sourcePath:lineStart key, which the NEXT
@@ -562,7 +576,7 @@ export class TableBlock extends MarkdownRenderChild {
 		}
 
 		this.plugin.searchPanel.connect();
-		this.syncSearchMarks();
+		this.marks.sync();
 	}
 
 	/** The 0-based line of this block's opening fence in its note, or null when it cannot be told. */
@@ -599,7 +613,7 @@ export class TableBlock extends MarkdownRenderChild {
 		if (!target) return false;
 		if (anchor.kind === 'cell' || anchor.kind === 'header') revealCell(target);
 		else target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-		this.syncSearchMarks();
+		this.marks.sync();
 		return true;
 	}
 
@@ -631,53 +645,6 @@ export class TableBlock extends MarkdownRenderChild {
 				return at < 0 ? null : (this.containerEl.querySelectorAll<HTMLElement>('.bt-sheet-tab')[at] ?? null);
 			}
 		}
-	}
-
-	/**
-	 * Marks every match of the search on screen in this block's own cells, following the panel as the
-	 * .xlsx tab does (contract 5.8). Cells of a table nested in one of ours belong to that block.
-	 */
-	private syncSearchMarks(): void {
-		this.clearSearchMarks?.();
-		this.clearSearchMarks = null;
-		this.markedCells.clear();
-		this.brightCell = null;
-		const panel = this.plugin.searchPanel;
-		const host = panel.host();
-		if (!host || !panel.covers(this.sourcePath)) return;
-		const state = panel.state();
-		const query = state.kind === 'query' ? state.query : state.kind === 'unknown' ? this.hitQuery : null;
-		if (!query || query.query === '') return;
-		const root = this.containerEl.querySelector<HTMLElement>('.bt-render-root');
-		if (!root) return;
-		root.querySelectorAll<HTMLElement>('table.bt-table').forEach(table => {
-			if (!belongsToRoot(table, root)) return;
-			for (const cell of ownCells(table)) {
-				const spans = matchText(markableText(cell), query, host);
-				if (spans.length > 0) this.markedCells.set(cell, markSpans(cell, spans));
-			}
-		});
-		this.clearSearchMarks = () => { for (const undo of this.markedCells.values()) undo(); };
-		this.moveBright();
-	}
-
-	/**
-	 * Draws the match the user opened from the results at full strength and every other one dimmed (contract
-	 * 5.10). Only the class moves; the text is not marked again. It is this block's only when the fence line is
-	 * the same, so another block of the note, even with an equal anchor, stays dimmed.
-	 */
-	private moveBright(): void {
-		if (this.brightCell) this.markedCells.get(this.brightCell)?.setActive(false);
-		this.brightCell = null;
-		const hit = this.plugin.searchPanel.hit();
-		if (!hit?.block || this.isNested || hit.path !== this.sourcePath || hit.block.fromLine !== this.fenceLine) return;
-		const root = this.containerEl.querySelector<HTMLElement>('.bt-render-root');
-		if (!root) return;
-		const cell = this.openedCell(root, hit.block.anchor);
-		const marked = cell ? this.markedCells.get(cell) : undefined;
-		if (!cell || !marked) return;
-		marked.setActive(true);
-		this.brightCell = cell;
 	}
 
 	/** The cell the anchor names, if it is a cell of the sheet this block is showing. */

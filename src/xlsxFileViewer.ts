@@ -11,8 +11,7 @@ import { fmt, t } from './i18n';
 import { bindCellLinks } from './cellLinks';
 import type { MatchOptions } from './richSearchApi';
 import type { SearchPanelFollower } from './searchPanel';
-import { matchText } from './searchMatch';
-import { markSpans, markableText, type Marked } from './searchHighlight';
+import { SearchMarks } from './searchMarks';
 import { findAnchorCell, isCellAnchor, revealCell, type CellAnchor } from './searchReveal';
 
 export interface XlsxFileViewerHost {
@@ -42,10 +41,17 @@ export class XlsxFileViewer extends Component {
 	private pendingNav: CellAnchor | null = null;
 	/** The query that came with the hit. Marks follow `currentQuery()`; this is only used when the host has none. */
 	private navQuery: MatchOptions | null = null;
-	private clearHighlight: (() => void) | null = null;
-	/** The marks of each cell, kept so the bright one can move without marking again. */
-	private markedCells = new Map<HTMLElement, Marked>();
-	private brightCell: HTMLElement | null = null;
+	private readonly marks = new SearchMarks(this.host.searchPanel, {
+		path: () => (this.rendered ? this.file?.path ?? null : null),
+		cells: () => Array.from(this.containerEl.querySelectorAll<HTMLElement>('td[data-row][data-col], th[data-row][data-col]')),
+		fallbackQuery: () => this.navQuery,
+		openedCell: hit => {
+			if (!this.rendered || hit.path !== this.file?.path || !isCellAnchor(hit.anchor)) return null;
+			const sheetId = this.sheetIdFor(hit.anchor.sheet);
+			if (sheetId === null || (sheetId !== undefined && sheetId !== this.shownSheetId)) return null;
+			return findAnchorCell(this.containerEl, hit.anchor);
+		},
+	});
 	private stopFollowing: (() => void) | null = null;
 	private rendered = false;
 	private sheets: { id: string; name: string }[] = [];
@@ -69,7 +75,7 @@ export class XlsxFileViewer extends Component {
 	/**
 	 * Goes to a search hit. May arrive before the file has been drawn: it is then kept and applied when the
 	 * drawing is done. Anything that is not a usable request is ignored. Which matches are marked is not
-	 * decided here but by the search panel (`syncMarks`).
+	 * decided here but by the search panel (`SearchMarks`).
 	 */
 	reveal(request: unknown): void {
 		const r = request as Partial<RevealRequest> | null;
@@ -79,12 +85,9 @@ export class XlsxFileViewer extends Component {
 		if (this.rendered) void this.applyNav();
 	}
 
-	/** Takes the marks off the page. They come back on the next `syncMarks` if the search panel still has a query. */
+	/** Takes the marks off the page. They come back on the next `SearchMarks.sync` if the search panel still has a query. */
 	private clearMarks(): void {
-		this.clearHighlight?.();
-		this.clearHighlight = null;
-		this.markedCells.clear();
-		this.brightCell = null;
+		this.marks.clear();
 	}
 
 	onunload(): void {
@@ -100,7 +103,7 @@ export class XlsxFileViewer extends Component {
 		}
 		this.file = file;
 		this.watchFile(file);
-		this.stopFollowing ??= this.host.searchPanel.follow(change => { if (change === 'hit') this.moveBright(); else this.syncMarks(); });
+		this.stopFollowing ??= this.host.searchPanel.follow(change => { if (change === 'hit') this.marks.moveBright(); else this.marks.sync(); });
 		await this.render();
 	}
 
@@ -137,9 +140,7 @@ export class XlsxFileViewer extends Component {
 		if (!file) return;
 		const seq = ++this.renderSeq;
 		this.rendered = false;
-		this.clearHighlight = null; // the old DOM is replaced below, taking its marks with it
-		this.markedCells.clear();
-		this.brightCell = null;
+		this.marks.forget(); // the old DOM is replaced below, taking its marks with it
 		const tmp = createDiv();
 		try {
 			const bytes = await this.host.app.vault.readBinary(file);
@@ -185,48 +186,7 @@ export class XlsxFileViewer extends Component {
 				if (cell) revealCell(cell);
 			}
 		}
-		this.syncMarks();
-	}
-
-	/**
-	 * Marks every match of the search that is on screen, on the sheet that is shown. The search panel owns the
-	 * lifetime (contract 5.8): no query, no marks; clicking, editing and Escape change nothing. A Rich Search
-	 * without `currentQuery` cannot say when to stop, so the query of the hit is marked once and left alone.
-	 */
-	private syncMarks(): void {
-		this.clearMarks();
-		if (!this.rendered) return;
-		const panel = this.host.searchPanel;
-		const host = panel.host();
-		if (!host || !this.file || !panel.covers(this.file.path)) return;
-		const state = panel.state();
-		const query = state.kind === 'query' ? state.query : state.kind === 'unknown' ? this.navQuery : null;
-		if (!query || query.query === '') return;
-		this.containerEl.querySelectorAll<HTMLElement>('td[data-row][data-col], th[data-row][data-col]').forEach(el => {
-			const spans = matchText(markableText(el), query, host);
-			if (spans.length > 0) this.markedCells.set(el, markSpans(el, spans));
-		});
-		this.clearHighlight = () => { for (const undo of this.markedCells.values()) undo(); };
-		this.moveBright();
-	}
-
-	/**
-	 * Draws the match the user opened from the results at full strength and every other one dimmed (contract
-	 * 5.10). Only the class moves: the text is not marked again. Nothing is bright when the opened match is in
-	 * another file, on another sheet, or in a cell with no mark.
-	 */
-	private moveBright(): void {
-		if (this.brightCell) this.markedCells.get(this.brightCell)?.setActive(false);
-		this.brightCell = null;
-		const hit = this.host.searchPanel.hit();
-		if (!hit || !this.rendered || hit.path !== this.file?.path || !isCellAnchor(hit.anchor)) return;
-		const sheetId = this.sheetIdFor(hit.anchor.sheet);
-		if (sheetId === null || (sheetId !== undefined && sheetId !== this.shownSheetId)) return;
-		const cell = findAnchorCell(this.containerEl, hit.anchor);
-		const marked = cell ? this.markedCells.get(cell) : undefined;
-		if (!cell || !marked) return;
-		marked.setActive(true);
-		this.brightCell = cell;
+		this.marks.sync();
 	}
 
 	private async renderLoaded(tmp: HTMLElement, file: TFile, loaded: TableModelV2 | WorkbookV3): Promise<void> {
