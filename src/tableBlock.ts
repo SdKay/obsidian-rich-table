@@ -1,7 +1,7 @@
-import { MarkdownPostProcessorContext, MarkdownRenderChild, Notice, Platform, TFile, setIcon } from 'obsidian';
+import { MarkdownRenderChild, Notice, Platform, TFile, setIcon } from 'obsidian';
 import { t, pick, tableVersionTooHighMsg } from './i18n';
 import { CURRENT_TABLE_VERSION } from './tableVersion';
-import { spliceBlock } from './blockSplice';
+import type { BlockNote } from './blockNote';
 import type BetterTablePlugin from './main';
 import type { CtrlColButtonId, SheetDefV2, TableModelV2, WorkbookV3 } from './model';
 import { parseTable, parseSource, readBlock } from './parser';
@@ -212,7 +212,7 @@ export class TableBlock extends MarkdownRenderChild {
 		private readonly source: string,
 		private readonly plugin: BetterTablePlugin,
 		private readonly sourcePath: string,
-		private readonly ctx: MarkdownPostProcessorContext,
+		private readonly note: BlockNote,
 		private readonly cacheKey: string,
 	) {
 		super(container);
@@ -568,7 +568,7 @@ export class TableBlock extends MarkdownRenderChild {
 
 	/** The 0-based line of this block's opening fence in its note, or null when it cannot be told. */
 	get fenceLine(): number | null {
-		return this.ctx.getSectionInfo(this.containerEl)?.lineStart ?? null;
+		return this.note.where()?.lineStart ?? null;
 	}
 
 	get notePath(): string {
@@ -1253,9 +1253,8 @@ export class TableBlock extends MarkdownRenderChild {
 		this.pendingOps = [];
 
 		// Capture line info NOW (while containerEl is still attached to DOM).
-		const file = this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
-		if (!(file instanceof TFile)) return;
-		const info = this.ctx.getSectionInfo(this.containerEl);
+		const lines = this.note.where();
+		if (!lines) return;
 
 		// Serialize the updated model/workbook and write it back. Deleting the
 		// last remaining sheet collapses the block to a literal empty string —
@@ -1270,21 +1269,8 @@ export class TableBlock extends MarkdownRenderChild {
 		} else {
 			return;
 		}
-		this.writeChain = this.writeChain.then(
-			() => this.writeRawSource(newSource, this.plugin.app.vault, file, info),
-			() => this.writeRawSource(newSource, this.plugin.app.vault, file, info),
-		);
-	}
-
-	/** Write a raw source string back into the vault, replacing the block content. */
-	private async writeRawSource(
-		newSource: string,
-		vault: typeof this.plugin.app.vault,
-		file: TFile,
-		info: ReturnType<typeof this.ctx.getSectionInfo>,
-	): Promise<void> {
-		if (!info) return;
-		await vault.process(file, content => spliceBlock(content, info.lineStart, info.lineEnd, newSource));
+		const write = async (): Promise<void> => { await this.note.replace(lines, newSource); };
+		this.writeChain = this.writeChain.then(write, write);
 	}
 
 	private async insertTemplate(templateId: string): Promise<void> {
@@ -1312,11 +1298,9 @@ export class TableBlock extends MarkdownRenderChild {
 	 *  for detachFromXlsx) into the code block's current line range
 	 *  (replacing whatever is there, empty or not). */
 	private async insertBlock(content: string): Promise<void> {
-		const file = this.plugin.app.vault.getAbstractFileByPath(this.sourcePath);
-		if (!(file instanceof TFile)) return;
-		const info = this.ctx.getSectionInfo(this.containerEl);
-		if (!info) return;
-		await this.plugin.app.vault.process(file, fileContent => spliceBlock(fileContent, info.lineStart, info.lineEnd, content));
+		const lines = this.note.where();
+		if (!lines) return;
+		await this.note.replace(lines, content);
 	}
 
 	/** Per-sheet analogue of insertTemplate — populates just the active (empty)

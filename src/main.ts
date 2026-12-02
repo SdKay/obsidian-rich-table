@@ -24,6 +24,7 @@ import type { RichSearchHostApi, RichSearchProvider } from './richSearchApi';
 import { createBlockExportProvider } from './blockExportProvider';
 import type { BlockExportProvider } from './blockExportApi';
 import { SearchPanelFollower } from './searchPanel';
+import { obsidianBlockNote } from './obsidianBlockNote';
 import { SELF_CHECK_MARKER, runHostSelfCheck, selfCheckReport } from './hostSelfCheck';
 export default class BetterTablePlugin extends Plugin {
 	settings!: BetterTableSettings;
@@ -81,7 +82,7 @@ export default class BetterTablePlugin extends Plugin {
 		this.registerMarkdownCodeBlockProcessor('rich-table', (source, el, ctx) => {
 			const info = ctx.getSectionInfo(el);
 			const cacheKey = computeCacheKey(ctx.sourcePath, info, () => Math.random().toString(36).slice(2));
-			const block = new TableBlock(el, source, this, ctx.sourcePath, ctx, cacheKey);
+			const block = new TableBlock(el, source, this, ctx.sourcePath, obsidianBlockNote(this.app, ctx.sourcePath, ctx, el), cacheKey);
 			ctx.addChild(block);
 		});
 

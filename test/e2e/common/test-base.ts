@@ -505,7 +505,7 @@ export const test = base.extend<{
 					const inner = lines.slice(lineStart + 1, lineEnd).join('\n') + '\n';
 					// Reading view answers null until a section is attached to the page; a test can switch that on.
 					const ctx = { getSectionInfo: () => (w.__btSectionNull ? null : { ...findBlockRange(vault.files.get(NOTE) ?? ''), ...(fenceLineOverride === undefined ? {} : { lineStart: fenceLineOverride }), text: vault.files.get(NOTE) ?? '' }) };
-					const block = new R.TableBlock(container, inner, w.__btPlugin, NOTE, ctx, `${NOTE}:${lineStart}`);
+					const block = new R.TableBlock(container, inner, w.__btPlugin, NOTE, R.obsidianBlockNote(w.__btPlugin.app, NOTE, ctx, container), `${NOTE}:${lineStart}`);
 					w.__btBlock = block;
 					block.load();
 					return container;
