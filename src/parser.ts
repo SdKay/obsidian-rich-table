@@ -80,8 +80,9 @@ function parseModelFields(yaml: Record<string, unknown> | null, extraKnown: read
 		...(statusBarScrollWidth !== undefined ? { statusBarScrollWidth } : {}),
 		...(zoom !== undefined ? { zoom } : {}),
 		// Only meaningful alongside a matching views[] entry — an activeViewId
-		// pointing nowhere behaves exactly like it being absent (default table).
-		...(typeof yaml?.activeViewId === 'string' && views.some(v => v.id === yaml.activeViewId)
+		// pointing nowhere behaves exactly like it being absent (default table). A view of a kind this build does
+		// not draw is still a match: it is drawn as the default table here, and kept as the current view when written.
+		...(typeof yaml?.activeViewId === 'string' && (views.some(v => v.id === yaml.activeViewId) || unknownViews.some(u => (u.view as { id?: unknown }).id === yaml.activeViewId))
 			? { activeViewId: yaml.activeViewId } : {}),
 		...(parseXlsxSource(yaml?.xlsxSource) ? { xlsxSource: parseXlsxSource(yaml?.xlsxSource) } : {}),
 		...(tasks ? { tasks } : {}),

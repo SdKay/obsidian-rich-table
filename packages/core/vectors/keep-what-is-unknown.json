@@ -333,5 +333,13 @@
 				}
 			]
 		}
+	},
+	{
+		"name": "the current view stays set when it is a kind of view this implementation does not draw",
+		"spec": "读取与写回「写回」第 1、3 项（activeViewId）",
+		"input": "columns:\n  - { id: c_a, name: A }\nrows: []\nviews:\n  - { id: v_1, type: gantt }\n  - { id: v_2, type: kanban, kanban: { groupByColId: c_a } }\nactiveViewId: v_1\n",
+		"reparsed": {
+			"activeViewId": "v_1"
+		}
 	}
 ]
