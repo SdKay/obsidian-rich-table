@@ -1,7 +1,7 @@
 import { test, expect } from '../common/test-base';
 
 // What a Host must do, run against the Host the browser tests use. A real host (Obsidian's) has to pass the same checks;
-// those need Obsidian itself, so they are run by hand there and the result is recorded with the host.
+// those need Obsidian itself, so a developer command runs them there (hostSelfCheck.ts) and writes the result to a note.
 test('the shim host keeps the contract of a Host', async ({ page, renderFull }) => {
 	await renderFull('---\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n---\n');
 	const failures = await page.evaluate(async () => {
