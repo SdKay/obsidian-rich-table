@@ -503,8 +503,8 @@ export class TableBlock extends MarkdownRenderChild {
 
 	/**
 	 * Puts the freshly drawn tree in place of the old one, then repairs what a swap loses: focus in a resumed editor,
-	 * the hover the old root had, the title's pull variable, the search marks. Needs only the tree, so it is apart from
-	 * everything that decides what to draw.
+	 * the hover the old root had, the title's pull variable. What the host does after a drawing (the search marks) is
+	 * `onCommitted`. Needs only the tree, so it is apart from everything that decides what to draw.
 	 */
 	private commitRender(tmp: HTMLElement): void {
 		// NOTE: the placeholder snapshot is captured from the LIVE DOM at write-back
@@ -589,6 +589,15 @@ export class TableBlock extends MarkdownRenderChild {
 			else      titleEl.style.removeProperty('--bt-title-mb-pull');
 		}
 
+		this.onCommitted();
+	}
+
+	/**
+	 * What the host does once a drawing is in place: the search panel is told to look at the host again (Rich Search may
+	 * have been enabled, disabled or replaced) and this block's matches are marked. The rest of a commit needs only the
+	 * tree.
+	 */
+	private onCommitted(): void {
 		this.plugin.searchPanel.connect();
 		this.marks.sync();
 	}
