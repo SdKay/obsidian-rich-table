@@ -2,6 +2,7 @@ import { MarkdownRenderChild, Notice, Platform, TFile, setIcon } from 'obsidian'
 import { t, pick, tableVersionTooHighMsg } from './i18n';
 import { CURRENT_TABLE_VERSION } from './tableVersion';
 import type { BlockNote } from './blockNote';
+import type { BlockSettings, Surface } from './blockSettings';
 import type BetterTablePlugin from './main';
 import type { CtrlColButtonId, SheetDefV2, TableModelV2, WorkbookV3 } from './model';
 import { parseTable, parseSource, readBlock } from './parser';
@@ -195,6 +196,18 @@ export class TableBlock extends MarkdownRenderChild {
 	// written in the note. Kept across draws while the kind stays the same, so what it watches carries on.
 	private blockSource: BlockSource | null = null;
 	private blockSourceKind: SourceKind | null = null;
+	/** What the block reads of the user's settings, asked for on every use so a change follows at once. */
+	private readonly settings: BlockSettings = {
+		themeSetting: () => this.plugin.settings.defaultTheme,
+		newTableTheme: () => resolveDefaultTheme(this.plugin.settings.defaultTheme),
+		singleClickEdit: () => this.plugin.settings.singleClickEdit,
+		allowReadingViewEdit: () => this.plugin.settings.allowReadingViewEdit,
+		hiddenCtrlColButtons: (scenario) => this.plugin.settings.ctrlColHiddenButtons[scenario],
+	};
+	/** Whether the block is on a page that is only read or one that can be edited in place. Asked again after the block is attached: it is not known before. */
+	private surface(): Surface {
+		return this.containerEl.closest('.markdown-reading-view') ? 'reading' : 'live';
+	}
 	// The marks the search panel's query has put on this block's cells, and the query that came with the
 	// hit it was opened from (used only by a Rich Search that cannot say when a search ends).
 	private readonly marks = new SearchMarks(this.plugin.searchPanel, {
@@ -320,8 +333,8 @@ export class TableBlock extends MarkdownRenderChild {
 		await new Promise<void>(r => window.requestAnimationFrame(() => r()));
 
 		// .markdown-reading-view is the correct selector — same as v1, works after rAF.
-		const isReadingView = !!(this.containerEl.closest('.markdown-reading-view'));
-		if (!this.containerEl.isConnected) this.recheckViewModeOnAttach(isReadingView);
+		const surface = this.surface();
+		if (!this.containerEl.isConnected) this.recheckViewModeOnAttach(surface);
 
 		const source = isEmpty ? getEmptyTemplate() : this.source;
 
@@ -355,8 +368,8 @@ export class TableBlock extends MarkdownRenderChild {
 			const locked = answers.locked(active?.locked ?? false);
 			// What the user may do right now: the surface, the lock and the format decide, the source does not.
 			const policy = editPolicy({
-				surface: isReadingView ? 'reading' : 'live',
-				readingEdit: this.plugin.settings.allowReadingViewEdit,
+				surface,
+				readingEdit: this.settings.allowReadingViewEdit(),
 				locked,
 				empty: isEmpty,
 			});
@@ -367,7 +380,7 @@ export class TableBlock extends MarkdownRenderChild {
 			});
 			const actions = this.tableActions(blockSource, isEmpty, edits.can);
 
-			const hiddenCtrlColButtons = new Set<CtrlColButtonId>(this.plugin.settings.ctrlColHiddenButtons[answers.scenario(locked)]);
+			const hiddenCtrlColButtons = new Set<CtrlColButtonId>(this.settings.hiddenCtrlColButtons(answers.scenario(locked)));
 			const onWorkbookOp = edits.can('rename-sheet') ? (op: WorkbookOpV2) => edits.run(op) : undefined;
 			const onSwitchSheet = edits.can('set-active-sheet') ? (sheetId: string) => edits.run({ type: 'set-active-sheet', sheetId }) : undefined;
 			const onCreateSheet = edits.can('create-sheet') ? () => edits.run({ type: 'create-sheet' }) : undefined;
@@ -382,7 +395,7 @@ export class TableBlock extends MarkdownRenderChild {
 			} else if (active && !isEmpty) {
 				// A theme that no longer exists is drawn as the one new tables get. Only for drawing: the model
 				// written back keeps the theme the note names.
-				const shown = displayTheme(active.theme, this.plugin.settings.defaultTheme);
+				const shown = displayTheme(active.theme, this.settings.themeSetting());
 				// A source may draw a model built from elsewhere; `active` stays the block as saved.
 				const model = drawn ?? active;
 				await renderTable(
@@ -399,7 +412,7 @@ export class TableBlock extends MarkdownRenderChild {
 						onRootReady: (root) => { this.renderedRoot = root; },
 						isSwapping: () => this.isRendering,
 						cacheKey: this.cacheKey,
-						getSingleClickEdit: () => this.plugin.settings.singleClickEdit,
+						getSingleClickEdit: () => this.settings.singleClickEdit(),
 						// A 2+-sheet workbook's sheet tabs live INSIDE the status bar (see the .bt-status-tabs
 						// mount below) — the only way to switch sheets at all, so this sheet's own statusBarMode
 						// preference is overridden to always show it.
@@ -734,13 +747,13 @@ export class TableBlock extends MarkdownRenderChild {
 	/** The reading-view check above is only meaningful once the container is in
 	 *  the DOM. If it wasn't yet, re-check when it gets attached (bounded wait)
 	 *  and re-render if the answer changed. */
-	private recheckViewModeOnAttach(usedReadingView: boolean, framesLeft = 180): void {
+	private recheckViewModeOnAttach(usedSurface: Surface, framesLeft = 180): void {
 		window.requestAnimationFrame(() => {
 			if (!this.containerEl.isConnected) {
-				if (framesLeft > 0) this.recheckViewModeOnAttach(usedReadingView, framesLeft - 1);
+				if (framesLeft > 0) this.recheckViewModeOnAttach(usedSurface, framesLeft - 1);
 				return;
 			}
-			if (!!this.containerEl.closest('.markdown-reading-view') !== usedReadingView) void this.render();
+			if (this.surface() !== usedSurface) void this.render();
 		});
 	}
 
@@ -895,6 +908,29 @@ export class TableBlock extends MarkdownRenderChild {
 		}
 	}
 
+	/**
+	 * Called for every operation the moment it is queued, before the batch is written. A theme or a fold shows at once
+	 * on the table and on the copy of it kept for the rebuild: waiting for the write and the rebuild would show the old
+	 * look for a moment and then the new one. Only a cell-level operation on the sheet being shown has these fields.
+	 */
+	private onOpQueued(pending: PendingOp, active: TableModelV2 | null): void {
+		if (pending.kind !== 'cell') return;
+		const op = pending.op;
+		// Swap only the theme class: a blanket overwrite of the class list drops state classes such as `bt-has-strips`.
+		if (op.type === 'set-theme' && this.renderedRoot) {
+			applyThemeClass(this.renderedRoot, op.theme);
+			const cachedRoot = renderCache.get(this.cacheKey)?.querySelector<HTMLElement>('.bt-render-root');
+			if (cachedRoot) applyThemeClass(cachedRoot, op.theme);
+		}
+		// Toggled onto the existing class list, not overwritten, since a theme class may already be present.
+		if (op.type === 'toggle-collapse' && this.renderedRoot && active) {
+			const willCollapse = !active.collapsed;
+			this.renderedRoot.toggleClass('bt-collapsed', willCollapse);
+			const cachedRoot = renderCache.get(this.cacheKey)?.querySelector<HTMLElement>('.bt-render-root');
+			cachedRoot?.toggleClass('bt-collapsed', willCollapse);
+		}
+	}
+
 	private async queueOp(pending: PendingOp): Promise<void> {
 		if (!this.model && !this.workbook) return;
 		// Every op passes here, whatever called for it, so a source's rules are applied here and not only in the
@@ -906,29 +942,7 @@ export class TableBlock extends MarkdownRenderChild {
 			if (routed === true) return;
 			pending = isWorkbookOp(routed) ? { kind: 'workbook', op: routed } : { kind: 'cell', op: routed };
 		}
-		// Theme/collapse instant-apply — only meaningful for cell-level ops on
-		// the active sheet's own model; a workbook op never touches these fields.
-		if (pending.kind === 'cell') {
-			const op = pending.op;
-			const active = this.activeModel;
-			// Theme changes: apply the CSS class immediately so the switch is instant,
-			// without waiting for write-back → re-render (which would cause a flash).
-			// Also patch the render cache so the cache-inject path in the next onload()
-			// already shows the new theme, preventing the A→B→A→B triple flash.
-			if (op.type === 'set-theme' && this.renderedRoot) {
-				applyThemeClass(this.renderedRoot, op.theme);
-				const cachedRoot = renderCache.get(this.cacheKey)?.querySelector<HTMLElement>('.bt-render-root');
-				if (cachedRoot) applyThemeClass(cachedRoot, op.theme);
-			}
-			// Same instant-apply treatment for collapse/expand — toggled onto the existing
-			// class list (not overwritten) since a theme class may already be present.
-			if (op.type === 'toggle-collapse' && this.renderedRoot && active) {
-				const willCollapse = !active.collapsed;
-				this.renderedRoot.toggleClass('bt-collapsed', willCollapse);
-				const cachedRoot = renderCache.get(this.cacheKey)?.querySelector<HTMLElement>('.bt-render-root');
-				cachedRoot?.toggleClass('bt-collapsed', willCollapse);
-			}
-		}
+		this.onOpQueued(pending, this.activeModel);
 
 		// Queue the op — it will be applied along with any other ops that
 		// arrive in the same JS tick before the single write-back fires.
@@ -1028,7 +1042,7 @@ export class TableBlock extends MarkdownRenderChild {
 	}
 
 	private defaultTheme(): string | undefined {
-		return resolveDefaultTheme(this.plugin.settings.defaultTheme);
+		return this.settings.newTableTheme();
 	}
 
 	private async insertBlank(rows: number, cols: number): Promise<void> {
