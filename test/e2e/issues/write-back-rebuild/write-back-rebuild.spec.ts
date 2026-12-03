@@ -103,6 +103,32 @@ test.describe('write-back-rebuild', () => {
 			'the rebuild placeholder kept an editable region, so keystrokes during the rebuild would be swallowed').toBe(0);
 	});
 
+	test('the placeholder is taken before the write is queued, not after the wait', async ({ page, renderBlock }) => {
+		// The snapshot is a clone of the live container made in the same turn as the operation. A marker put into the
+		// container and taken out again in that turn is in the clone only if the clone was made in that turn; one made
+		// after the wait for the batch would not have it. A reducer changes the model and never the DOM, so a changed
+		// cell cannot tell the two apart.
+		await renderBlock(SOURCE);
+		const markedInPlaceholder = await page.evaluate(() => {
+			const w = window as unknown as {
+				__btBlock: { unload(): void; handleStructuralOp(op: unknown): void; containerEl: HTMLElement };
+				__btMount: () => void;
+			};
+			const marker = document.createElement('i');
+			marker.className = 'bt-test-marker';
+			w.__btBlock.containerEl.appendChild(marker);
+			w.__btBlock.handleStructuralOp({ type: 'set-row-height', rowId: 'r_0', height: 40 });
+			marker.remove();
+			const host = document.getElementById('root') as HTMLElement;
+			w.__btBlock.unload();
+			host.replaceChildren();
+			w.__btMount();
+			// Read in the same turn: only the placeholder is on screen, the real render is still frames away.
+			return document.querySelectorAll('.bt-test-marker').length;
+		});
+		expect(markedInPlaceholder).toBe(1);
+	});
+
 	test('an edit in progress survives the rebuild', async ({ page, renderBlock }) => {
 		// Committing one cell rewrites the note, which rebuilds the whole table —
 		// including a DIFFERENT cell the user had already started editing. That edit
