@@ -18,6 +18,7 @@ import { watchNoteScroll } from './noteScroll';
 import { applyCellPadding } from './cellPadding';
 import { setListStartAnyNumber } from './cellList';
 import { addCellHighlightItems } from './obsidianCellMenu';
+import { addEditorMenuItems } from './editorMenuItems';
 import { clearCellPickOutside } from './renderEditorMenu';
 import { createRichSearchProvider } from './richSearchProvider';
 import type { RichSearchHostApi, RichSearchProvider } from './richSearchApi';
@@ -112,15 +113,9 @@ export default class BetterTablePlugin extends Plugin {
 			const editor = this.app.workspace.getActiveViewOfType(MarkdownView)?.editor;
 			if (editor) this.insertRichTableBlock(editor);
 		});
-		// Command-palette entry point (also assignable a hotkey under Settings →
-		// Hotkeys) is the reliable way to reach this: Obsidian's own Live Preview
-		// renders a plain Markdown table as an interactive widget with its OWN
-		// right-click menu (cut/copy/paste, align, clear/delete cell), which
-		// consumes the event before it ever reaches the 'editor-menu' workspace
-		// hook — the editor-menu item below is added too, for Source Mode and
-		// any other case where that widget isn't in the way, but it can't be
-		// the only entry point. editorCheckCallback greys the command out
-		// (rather than acting as a no-op) when the cursor isn't on a table.
+		// The command is also how a user gives this a hotkey (Settings → Hotkeys), and the only way to reach it from a
+		// place with no right-click menu. editorCheckCallback greys it out, rather than acting as a no-op, when the
+		// cursor isn't on a table.
 		this.addCommand({
 			id: 'convert-markdown-table',
 			name: t('convertToRichTable'),
@@ -132,27 +127,12 @@ export default class BetterTablePlugin extends Plugin {
 			},
 		});
 		this.registerDomEvent(activeDocument, 'contextmenu', clearCellPickOutside, true);
-		this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
-			addCellHighlightItems(menu);
-			menu.addItem(item => item
-				.setTitle(t('insertRichTableBlock'))
-				.setIcon('table')
-				.onClick(() => this.insertRichTableBlock(editor)));
-
-			// Only offered when the cursor is actually on a plain Markdown table —
-			// unlike "Insert rich-table block" above, this action has nothing to
-			// do when there's no table there, so it stays out of the menu instead
-			// of appearing as a no-op (see "Evaluating feature requests" in
-			// CLAUDE.md: match how comparable tools only show contextual actions
-			// when they apply).
-			const plan = this.planMarkdownTableConversionAt(editor);
-			if (plan) {
-				menu.addItem(item => item
-					.setTitle(t('convertToRichTable'))
-					.setIcon('table')
-					.onClick(() => this.applyMarkdownTableConversion(editor, plan)));
-			}
-		}));
+		this.registerEvent(this.app.workspace.on('editor-menu', (menu, given, info) => addEditorMenuItems(menu, given, info, {
+			addHighlight: addCellHighlightItems,
+			insert: editor => this.insertRichTableBlock(editor),
+			planConversion: editor => this.planMarkdownTableConversionAt(editor),
+			convert: (editor, plan) => this.applyMarkdownTableConversion(editor, plan),
+		})));
 
 		this.addCommand({
 			id: 'show-changelog',
