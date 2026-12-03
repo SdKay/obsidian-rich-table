@@ -5,7 +5,6 @@
  *
  * A source reaches the block only through `SourceHost`.
  */
-import type { App } from 'obsidian';
 import type { ColumnDefV2, CtrlColScenario, TableModelV2, WorkbookV3 } from './model';
 import type { ColumnKinds } from './columnKind';
 import type { StructuralOpV2 } from './operations';
@@ -15,7 +14,6 @@ import type { EmptyEntry } from './emptyEntries';
 
 /** What a source may ask of the block that holds it. */
 export interface SourceHost {
-	readonly app: App;
 	/** The note the block is in. */
 	readonly sourcePath: string;
 	/** Draws the block again in place, from the note and the source as they are now. Nothing is written. */

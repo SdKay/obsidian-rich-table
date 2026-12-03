@@ -696,11 +696,10 @@ export class TableBlock extends MarkdownRenderChild {
 
 	/** Every kind of source, in the order a block is matched: the first whose fields a block has is its kind. Made
 	 *  once, so the kind of a block is the same object from one draw to the next. */
-	private readonly sourceKinds: readonly SourceKind[] = [xlsxSourceKind, tasksSourceKind(this.plugin.tasks)];
+	private readonly sourceKinds: readonly SourceKind[] = [xlsxSourceKind(this.plugin.app), tasksSourceKind(this.plugin.tasks, this.plugin.app)];
 
 	/** What a source may ask of this block. */
 	private readonly sourceHost: SourceHost = {
-		app: this.plugin.app,
 		sourcePath: this.sourcePath,
 		rerender: () => this.render(),
 		writeBlock: (text) => this.insertBlock(text),

@@ -14,7 +14,7 @@ const ENTRIES: Record<string, readonly string[]> = {
 	'src/host.ts': [],
 	'src/renderEmptyBanner.ts': [],
 	'src/searchMarks.ts': ['src/richSearchApi.ts'],
-	'src/blockSource.ts': ['src/blockSource.ts'],
+	'src/blockSource.ts': [],
 	'src/renderSheetTabs.ts': [],
 };
 

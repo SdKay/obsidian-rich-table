@@ -2,7 +2,7 @@
  * A block whose rows are the tasks a query finds in the vault. The block keeps the query, the columns and the look;
  * the rows are built on every draw and never written. See blockSource.ts.
  */
-import type { PaneType } from 'obsidian';
+import type { App, PaneType } from 'obsidian';
 import { fmt, t, taskFieldLabel, queryErrorNote } from '../i18n';
 import type { ColumnDefV2, TableModelV2 } from '../model';
 import type { BlockSource, EntryHost, Loaded, Parsed, SourceHost, SourceKind } from '../blockSource';
@@ -27,7 +27,7 @@ export class TasksBlockSource implements BlockSource {
 	private shell: TableModelV2 | null = null;
 	private stopWatch: (() => void) | null = null;
 
-	constructor(private readonly host: SourceHost, private readonly vaultTasks: TaskSource) {}
+	constructor(private readonly host: SourceHost, private readonly vaultTasks: TaskSource, private readonly app: App) {}
 
 	async load(parsed: Parsed): Promise<Loaded> {
 		const shell = parsed.model;
@@ -60,7 +60,7 @@ export class TasksBlockSource implements BlockSource {
 		const place = this.places.get(rowId);
 		if (!place) return false;
 		const target = jumpTo(place, this.host.sourcePath, where);
-		void this.host.app.workspace.openLinkText(target.linktext, target.sourcePath, target.where as PaneType | boolean, target.state);
+		void this.app.workspace.openLinkText(target.linktext, target.sourcePath, target.where as PaneType | boolean, target.state);
 		return true;
 	}
 
@@ -113,7 +113,7 @@ export class TasksBlockSource implements BlockSource {
 	/** Asks for the query, starting from the one the block has. */
 	private editQuery(): void {
 		const query = this.shell?.tasks?.query ?? '';
-		new TaskQueryModal(this.host.app, query, next => {
+		new TaskQueryModal(this.app, query, next => {
 			if (next !== query) void this.host.queueCell({ type: 'set-tasks-query', query: next });
 		}).open();
 	}
@@ -129,22 +129,22 @@ export class TasksBlockSource implements BlockSource {
 }
 
 /** Tables of the tasks a query finds, over the vault's tasks. */
-export function tasksSourceKind(vaultTasks: TaskSource): SourceKind {
+export function tasksSourceKind(vaultTasks: TaskSource, app: App): SourceKind {
 	return {
 		matches: (model) => !!model.tasks,
-		create: (host) => new TasksBlockSource(host, vaultTasks),
-		entry: (host) => tasksEntry(host),
+		create: (host) => new TasksBlockSource(host, vaultTasks, app),
+		entry: (host) => tasksEntry(host, app),
 	};
 }
 
 /** The empty-block button for a tasks table. Whole blocks only. */
-function tasksEntry(host: SourceHost & EntryHost): EmptyEntry {
+function tasksEntry(host: SourceHost & EntryHost, app: App): EmptyEntry {
 	return {
 		key: 'tasks',
 		label: t('insertTasksTable'),
 		// The tasks are in the vault, not in this block, so there is no table to show before it is inserted.
 		preview: { hint: t('tasksPreviewHint') },
-		bind: (ctx) => { ctx.button.addEventListener('click', () => ctx.insert(() => insertTasksTable(host))); },
+		bind: (ctx) => { ctx.button.addEventListener('click', () => ctx.insert(() => insertTasksTable(host, app))); },
 	};
 }
 
@@ -153,10 +153,10 @@ function tasksEntry(host: SourceHost & EntryHost): EmptyEntry {
  * writes the block again with the query in it: the block may not have been read back yet, so there is no table to
  * send an op to, and the text just written is the block. Closing the dialog without one leaves it asking for it.
  */
-async function insertTasksTable(host: SourceHost & EntryHost): Promise<void> {
+async function insertTasksTable(host: SourceHost & EntryHost, app: App): Promise<void> {
 	const block = buildTasksBlock(host.defaultTheme(), taskFieldLabel);
 	await host.writeBlock(serializeTable(block));
-	new TaskQueryModal(host.app, '', query => {
+	new TaskQueryModal(app, '', query => {
 		if (query !== '') void host.writeBlock(serializeTable({ ...block, tasks: { query } }));
 	}).open();
 }

@@ -3,7 +3,7 @@
  * table shown is the file's content, read again on every draw and never written into the note. Edits the file can
  * hold go to the file; the view's size goes to the shell; anything else is dropped. See blockSource.ts.
  */
-import { FileSystemAdapter, Notice, Platform, TFile } from 'obsidian';
+import { FileSystemAdapter, Notice, Platform, TFile, type App } from 'obsidian';
 import { t, fmt } from './i18n';
 import type { TableModelV2 } from './model';
 import { serializeTable, serializeWorkbook } from './serializer';
@@ -37,7 +37,7 @@ export class XlsxBlockSource implements BlockSource {
 	/** Kept while the path is unchanged, so a change that arrived while a draw was still parsing keeps its refresh. */
 	private watch: { path: string; watch: XlsxFileWatch } | null = null;
 
-	constructor(private readonly host: SourceHost) {}
+	constructor(private readonly host: SourceHost, private readonly app: App) {}
 
 	/** Reads the file the shell names. Errors (missing file, unreadable xlsx) are thrown and shown as the block's error. */
 	async load(parsed: Parsed): Promise<Loaded> {
@@ -45,9 +45,9 @@ export class XlsxBlockSource implements BlockSource {
 		const ref = shell?.xlsxSource;
 		if (!shell || !ref) throw new Error('xlsx source without xlsxSource');
 		this.shell = shell;
-		const dest = this.host.app.metadataCache.getFirstLinkpathDest(ref.path, this.host.sourcePath);
+		const dest = this.app.metadataCache.getFirstLinkpathDest(ref.path, this.host.sourcePath);
 		if (!dest) throw new Error(fmt('xlsxNotFound', { path: ref.path }));
-		const bytes = await this.host.app.vault.readBinary(dest);
+		const bytes = await this.app.vault.readBinary(dest);
 		const loaded = await readXlsxAsModel(bytes, ref.sheet);
 		this.file = dest;
 		this.refreshWatch(dest.path);
@@ -133,10 +133,10 @@ export class XlsxBlockSource implements BlockSource {
 		const file = this.file;
 		if (!file) return;
 		try {
-			const bytes = await this.host.app.vault.readBinary(file);
+			const bytes = await this.app.vault.readBinary(file);
 			const written = await writeXlsxOps(bytes, this.activeSheetName(), ops);
 			const buffer = written.buffer.slice(written.byteOffset, written.byteOffset + written.byteLength) as ArrayBuffer;
-			await this.host.chainWrite(() => this.host.app.vault.modifyBinary(file, buffer));
+			await this.host.chainWrite(() => this.app.vault.modifyBinary(file, buffer));
 		} catch (err) {
 			new Notice(`${t('xlsxWriteFailed')}: ${err instanceof Error ? err.message : String(err)}`);
 			await this.host.rerender();
@@ -149,7 +149,7 @@ export class XlsxBlockSource implements BlockSource {
 		this.watch?.watch.stop();
 		// A rename does not update xlsxSource.path the way it does a [[link]]: it is plain text in the block. Rewrite it
 		// right away. A refresh draws again in place: there is nothing to write that would make Obsidian reprocess.
-		const watch = watchXlsxFile(this.host.app.vault, path, {
+		const watch = watchXlsxFile(this.app.vault, path, {
 			onRefresh: () => { void this.host.rerender(); },
 			onRenamed: (file) => { if (file instanceof TFile) void this.renamed(file); },
 		});
@@ -172,7 +172,7 @@ export class XlsxBlockSource implements BlockSource {
 			new Notice(t('openInDefaultAppUnsupported'));
 			return;
 		}
-		const adapter = this.host.app.vault.adapter;
+		const adapter = this.app.vault.adapter;
 		if (!(adapter instanceof FileSystemAdapter)) return;
 		const fullPath = adapter.getFullPath(this.file.path);
 		try {
@@ -194,14 +194,16 @@ export class XlsxBlockSource implements BlockSource {
 }
 
 /** Tables backed by an .xlsx file. */
-export const xlsxSourceKind: SourceKind = {
-	matches: (model) => !!model.xlsxSource,
-	create: (host) => new XlsxBlockSource(host),
-	entry: (host) => xlsxImportEntry(host),
-};
+export function xlsxSourceKind(app: App): SourceKind {
+	return {
+		matches: (model) => !!model.xlsxSource,
+		create: (host) => new XlsxBlockSource(host, app),
+		entry: (host) => xlsxImportEntry(host, app),
+	};
+}
 
 /** The empty-block button for backing the block with an .xlsx file: a file picker opens on click. Whole blocks only. */
-function xlsxImportEntry(host: SourceHost): EmptyEntry {
+function xlsxImportEntry(host: SourceHost, app: App): EmptyEntry {
 	return {
 		key: 'xlsx-import',
 		label: t('importFromXlsx'),
@@ -212,7 +214,7 @@ function xlsxImportEntry(host: SourceHost): EmptyEntry {
 			ctx.button.addEventListener('click', () => {
 				if (ctx.inserting()) return;
 				// The block names the file and nothing else: the next draw reads the file's content from disk.
-				openXlsxFilePicker(host.app, (file) => ctx.insert(() => host.writeBlock(serializeTable({
+				openXlsxFilePicker(app, (file) => ctx.insert(() => host.writeBlock(serializeTable({
 					version: 2, columns: [], rows: [], merges: [], styles: [], xlsxSource: { path: file.path },
 				}))));
 			});
