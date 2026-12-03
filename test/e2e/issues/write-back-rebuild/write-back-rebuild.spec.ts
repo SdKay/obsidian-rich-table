@@ -146,6 +146,55 @@ test.describe('write-back-rebuild', () => {
 		expect(markedInPlaceholder).toBe(1);
 	});
 
+	// A theme or a fold shows the moment it is asked for. Waiting for the write and the rebuild would show the old look
+	// for a moment and then the new one, which reads as a flash; the class is set on the table in the same turn.
+	test('a theme change shows on the table in the same turn, before the write', async ({ page, renderBlock }) => {
+		await renderBlock(SOURCE);
+		const classes = await page.evaluate(() => {
+			const b = (window as unknown as { __btBlock: { handleStructuralOp(op: unknown): void } }).__btBlock;
+			// The page also holds the fixture's own element of this class; the block's is the one in its container.
+			const root = () => (b as unknown as { containerEl: HTMLElement }).containerEl.querySelector('.bt-render-root')!;
+			const before = root().className;
+			b.handleStructuralOp({ type: 'set-theme', theme: 'academic' });
+			return { before, now: root().className };
+		});
+		expect(classes.before).not.toContain('bt-theme-academic');
+		expect(classes.now).toContain('bt-theme-academic');
+	});
+
+	test('a theme change swaps only the theme class and leaves the table\'s other state classes', async ({ page, renderBlock }) => {
+		// A theme that overwrote the whole class list would drop `bt-has-strips`, which holds the edge buttons out of the
+		// flow; they then showed as stray buttons in the blank space the moment the theme was switched.
+		await renderBlock(tableSource({ widths: [80, 80], rows: [{ 0: 'one', 1: 'x' }], theme: 'grid' }));
+		const { kept, lost } = await page.evaluate(() => {
+			const b = (window as unknown as { __btBlock: { handleStructuralOp(op: unknown): void; containerEl: HTMLElement } }).__btBlock;
+			const root = () => b.containerEl.querySelector('.bt-render-root')!;
+			const others = (el: Element) => Array.from(el.classList).filter(c => !c.startsWith('bt-theme-'));
+			const before = others(root());
+			b.handleStructuralOp({ type: 'set-theme', theme: 'academic' });
+			const after = others(root());
+			return { kept: before, lost: before.filter(c => !after.includes(c)) };
+		});
+		expect(kept, 'the table has state classes besides its theme, or this proves nothing').toContain('bt-has-strips');
+		expect(lost).toEqual([]);
+	});
+
+	test('a fold shows on the table in the same turn, and keeps the theme class beside it', async ({ page, renderBlock }) => {
+		await renderBlock(tableSource({ widths: [80, 80], rows: [{ 0: 'one', 1: 'x' }], theme: 'grid' }));
+		const classes = await page.evaluate(() => {
+			const b = (window as unknown as { __btBlock: { handleStructuralOp(op: unknown): void } }).__btBlock;
+			// The page also holds the fixture's own element of this class; the block's is the one in its container.
+			const root = () => (b as unknown as { containerEl: HTMLElement }).containerEl.querySelector('.bt-render-root')!;
+			const before = root().className;
+			b.handleStructuralOp({ type: 'toggle-collapse' });
+			return { before, now: root().className };
+		});
+		expect(classes.before).toContain('bt-theme-grid');
+		expect(classes.before).not.toContain('bt-collapsed');
+		expect(classes.now).toContain('bt-collapsed');
+		expect(classes.now, 'a fold must not wipe the theme').toContain('bt-theme-grid');
+	});
+
 	test('an edit in progress survives the rebuild', async ({ page, renderBlock }) => {
 		// Committing one cell rewrites the note, which rebuilds the whole table —
 		// including a DIFFERENT cell the user had already started editing. That edit

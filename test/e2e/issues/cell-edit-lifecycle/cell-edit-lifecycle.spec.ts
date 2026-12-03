@@ -1,5 +1,5 @@
 import { test, expect } from '../../common/test-base';
-import { scrollableTable } from '../../common/fixtures';
+import { scrollableTable, tableSource } from '../../common/fixtures';
 
 // Cell editing end-to-end, through the real renderer.
 //
@@ -54,6 +54,21 @@ test.describe('cell-edit-lifecycle', () => {
 		expect(JSON.stringify(await ops(page)),
 			'removing the editor saved the uncommitted draft — the isConnected guard must be deferred, since blur fires before isConnected flips')
 			.not.toContain('never committed');
+	});
+
+	// The setting reaches the table through the block, which reads it when a click happens, not when it is drawn. With it
+	// on, Ctrl+click on a cell opens the style panel; with it off that gesture is the double click's and Ctrl+click is not.
+	test('the single-click-edit setting, as the block reads it, decides what Ctrl+click on a cell does', async ({ page, renderBlock }) => {
+		await renderBlock(tableSource({ widths: [80, 80], rows: [{ 0: 'a1', 1: 'b1' }] }), { settings: { singleClickEdit: true } });
+		await page.locator('[data-row="1"][data-col="0"]').click({ modifiers: ['Control'] });
+		await expect(page.locator('.bt-cp-item').first()).toBeVisible();
+	});
+
+	test('with the single-click-edit setting off, Ctrl+click on a cell does not open the style panel', async ({ page, renderBlock }) => {
+		await renderBlock(tableSource({ widths: [80, 80], rows: [{ 0: 'a1', 1: 'b1' }] }), { settings: { singleClickEdit: false } });
+		await page.locator('[data-row="1"][data-col="0"]').click({ modifiers: ['Control'] });
+		await page.waitForTimeout(400); // the classic delay is 200 ms; a panel would have opened by now
+		await expect(page.locator('.bt-cp-item')).toHaveCount(0);
 	});
 
 	test('a genuine blur still saves', async ({ page, renderFull }) => {
