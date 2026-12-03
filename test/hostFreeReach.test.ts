@@ -15,7 +15,7 @@ const ENTRIES: Record<string, readonly string[]> = {
 	'src/renderEmptyBanner.ts': [],
 	'src/searchMarks.ts': ['src/richSearchApi.ts'],
 	'src/blockSource.ts': ['src/blockSource.ts'],
-	'src/renderSheetTabs.ts': ['src/renderSheetTabs.ts'],
+	'src/renderSheetTabs.ts': [],
 };
 
 const IMPORT = /(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s+)?['"](\.{1,2}\/[^'"]+)['"]|import\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;

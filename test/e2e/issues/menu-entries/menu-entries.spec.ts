@@ -57,3 +57,32 @@ test('the views menu lists the default view, offers to create one from a column 
 	await choose(page, all![idx]!);
 	expect(await ops(page)).toContainEqual({ type: 'create-view', viewType: 'calendar', dateColId: 'c_1' });
 });
+
+const WORKBOOK = [
+	'---', 'version: 3', 'active_sheet: s_1', 'sheets:',
+	'  - id: s_1', '    columns:', '      - { id: c_0, name: A, width: 80 }', '    rows:', '      - { id: r_0, cells: { c_0: x } }',
+	'  - id: s_2', '    columns:', '      - { id: c_0, name: A, width: 80 }', '    rows:', '      - { id: r_0, cells: { c_0: y } }',
+	'---', '',
+].join('\n');
+
+test('a sheet tab\'s menu offers rename, style and delete, and delete is for that sheet', async ({ page, renderBlock }) => {
+	const block = await renderBlock(WORKBOOK);
+	await page.locator('.bt-sheet-tab').nth(1).dispatchEvent('contextmenu');
+	expect(await titles(page)).toEqual(['Rename sheet', 'Set tab style', 'Delete sheet']);
+	expect(await icons(page)).toEqual(['pencil', 'palette', 'trash']);
+	expect(await block.noteText()).toContain('id: s_2');
+	await choose(page, 'Delete sheet');
+	// The note loses the sheet the menu was opened on, and only that one.
+	await expect.poll(async () => (await block.noteText()).includes('id: s_2')).toBe(false);
+	expect(await block.noteText()).toContain('id: s_1');
+});
+
+test('the add button beside the sheet tabs asks for a new sheet', async ({ page, renderBlock }) => {
+	const block = await renderBlock(WORKBOOK);
+	const sheets = async () => ((await block.noteText()).match(/- id: s_/g) ?? []).length;
+	expect(await sheets()).toBe(2);
+	// The button carries the host's icon.
+	expect(await page.locator('.bt-sheet-tab-add').getAttribute('data-icon')).toBe('plus');
+	await page.locator('.bt-sheet-tab-add').click();
+	await expect.poll(sheets).toBe(3);
+});

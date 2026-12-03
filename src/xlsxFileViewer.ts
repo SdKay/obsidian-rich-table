@@ -220,7 +220,8 @@ export class XlsxFileViewer extends Component {
 				sheets: workbook.sheets,
 				activeSheetId: workbook.activeSheetId ?? workbook.sheets[0]?.id ?? '',
 				cacheKey: this.cacheKey,
-				component: this,
+				host: obsidianHost(this.host.app),
+				scope: scopeOf(this),
 				onSwitchSheet: (sheetId) => { this.activeSheetId = sheetId; void this.render(); },
 			});
 		}

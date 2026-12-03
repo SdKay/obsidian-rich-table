@@ -1,4 +1,4 @@
-import { Component, Menu, setIcon } from 'obsidian';
+import type { Host, Scope } from './host';
 import { t, sheetFallbackName } from './i18n';
 import type { SheetDefV2 } from './model';
 import type { WorkbookOpV2 } from './workbookOperations';
@@ -44,7 +44,8 @@ export interface RenderSheetTabBarOptions {
 	sheets: SheetDefV2[];
 	activeSheetId: string;
 	cacheKey: string;
-	component: Component;
+	host: Host;
+	scope: Scope;
 	/** Absent when the table is locked or editing is otherwise disallowed —
 	 *  same "no handler = no interactive affordance" convention used
 	 *  throughout renderer.ts (e.g. the views-switcher button). Gates rename/
@@ -67,7 +68,7 @@ export interface RenderSheetTabBarOptions {
 }
 
 export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
-	const { container, sheets, activeSheetId, cacheKey, component, onOp, onSwitchSheet, onCreateSheet } = opts;
+	const { container, sheets, activeSheetId, cacheKey, host, scope, onOp, onSwitchSheet, onCreateSheet } = opts;
 	const bar = container.createDiv({ cls: 'bt-sheet-tabbar' });
 	const resumeRenameId = renameHandoff.take(cacheKey);
 
@@ -90,12 +91,12 @@ export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
 					renameHandoff.register(cacheKey, sheet.id);
 					enterSheetRename(tab, label, sheet, onOp, cacheKey);
 				} : () => {},
-				onOpenMenu: onOp ? (evt) => openTabMenu(evt, tab, label, sheet, component, onOp, cacheKey) : () => {},
+				onOpenMenu: onOp ? (evt) => openTabMenu(host, evt, tab, label, sheet, scope, onOp, cacheKey) : () => {},
 			});
 			if (onOp) {
 				tab.addEventListener('contextmenu', (evt: MouseEvent) => {
 					evt.preventDefault();
-					openTabMenu(evt, tab, label, sheet, component, onOp, cacheKey);
+					openTabMenu(host, evt, tab, label, sheet, scope, onOp, cacheKey);
 				});
 			}
 		}
@@ -105,7 +106,7 @@ export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
 
 	if (onCreateSheet) {
 		const addBtn = bar.createDiv({ cls: 'bt-sheet-tab-add', attr: { 'aria-label': t('newSheet'), 'data-tooltip-position': 'top' } });
-		setIcon(addBtn, 'plus');
+		host.icon(addBtn, 'plus');
 		addBtn.addEventListener('click', onCreateSheet);
 	}
 }
@@ -247,23 +248,14 @@ function enterSheetRename(
 }
 
 function openTabMenu(
-	evt: MouseEvent, tab: HTMLElement, label: HTMLElement, sheet: SheetDefV2,
-	component: Component, onOp: (op: WorkbookOpV2) => void, cacheKey: string,
+	host: Host, evt: MouseEvent, tab: HTMLElement, label: HTMLElement, sheet: SheetDefV2,
+	scope: Scope, onOp: (op: WorkbookOpV2) => void, cacheKey: string,
 ): void {
-	const menu = new Menu();
-	menu.addItem(item => {
-		item.setTitle(t('renameSheet')).setIcon('pencil');
-		item.onClick(() => enterSheetRename(tab, label, sheet, onOp, cacheKey));
-	});
-	menu.addItem(item => {
-		item.setTitle(t('sheetTabStyle')).setIcon('palette');
-		item.onClick(() => openTabStylePanel(tab, sheet, component, onOp));
-	});
+	const menu = host.menu();
+	menu.addItem({ title: t('renameSheet'), icon: 'pencil', onClick: () => enterSheetRename(tab, label, sheet, onOp, cacheKey) });
+	menu.addItem({ title: t('sheetTabStyle'), icon: 'palette', onClick: () => openTabStylePanel(tab, sheet, scope, onOp) });
 	menu.addSeparator();
-	menu.addItem(item => {
-		item.setTitle(t('deleteSheet')).setIcon('trash');
-		item.onClick(() => onOp({ type: 'delete-sheet', sheetId: sheet.id }));
-	});
+	menu.addItem({ title: t('deleteSheet'), icon: 'trash', onClick: () => onOp({ type: 'delete-sheet', sheetId: sheet.id }) });
 	menu.showAtMouseEvent(evt);
 }
 
@@ -277,7 +269,7 @@ function openTabMenu(
  * 'input' event. That op would trigger the normal write-back → whole-block
  * rebuild, which constructs a brand-new TableBlock and unloads the current
  * one; `bindPanelDismiss`'s outside-click/Escape listeners are registered
- * via `component.registerDomEvent`, tied to THAT component's lifecycle, so
+ * via `scope.registerDomEvent`, tied to THAT scope's lifecycle, so
  * unloading it mid-interaction silently removes them — leaving the panel
  * with no way to ever dismiss itself again (reported: clicking outside/
  * Escape did nothing, and it even survived switching to a different note,
@@ -292,7 +284,7 @@ function openTabMenu(
  * native OS color picker has no undo once you've moved the swatch).
  */
 function openTabStylePanel(
-	tab: HTMLElement, sheet: SheetDefV2, component: Component, onOp: (op: WorkbookOpV2) => void,
+	tab: HTMLElement, sheet: SheetDefV2, scope: Scope, onOp: (op: WorkbookOpV2) => void,
 ): void {
 	const panel = activeDocument.body.createDiv({ cls: 'bt-sheet-style-panel' });
 	const r = tab.getBoundingClientRect();
@@ -328,13 +320,13 @@ function openTabStylePanel(
 		cleanup();
 		onOp({ type: 'set-sheet-tab-style', sheetId: sheet.id, tabColor: bgVal, tabTextColor: colorVal });
 	};
-	detach = bindPanelDismiss(component, panel, close);
-	// Belt-and-suspenders, same reasoning as pinHover's own component.register
+	detach = bindPanelDismiss(scope, panel, close);
+	// Belt-and-suspenders, same reasoning as pinHover's own scope.register
 	// use elsewhere (renderPanel.ts): if this table's DOM is torn down for any
 	// OTHER reason while this panel is still open, nothing else would ever
 	// call close(), leaking the panel permanently. Cleanup only, deliberately
 	// NOT a commit — silently writing a half-picked color because the table
 	// happened to rebuild (or the note got closed) out from under the user
 	// would be a surprising side effect, not a helpful save.
-	component.register(() => { if (!closed) { closed = true; cleanup(); } });
+	scope.register(() => { if (!closed) { closed = true; cleanup(); } });
 }
