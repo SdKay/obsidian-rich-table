@@ -103,6 +103,23 @@ test.describe('write-back-rebuild', () => {
 			'the rebuild placeholder kept an editable region, so keystrokes during the rebuild would be swallowed').toBe(0);
 	});
 
+	test('operations that arrive in the same turn are written to the note once', async ({ page, renderBlock }) => {
+		// Each write makes Obsidian rebuild the block, so two writes for two operations of one gesture would rebuild twice
+		// and the second would be built from a note the first had already changed.
+		const block = await renderBlock(SOURCE);
+		const writes = () => page.evaluate(() => (window as unknown as { __btVault: { processCalls: number } }).__btVault.processCalls);
+		const before = await writes();
+		await page.evaluate(() => {
+			const b = (window as unknown as { __btBlock: { handleStructuralOp(op: unknown): void } }).__btBlock;
+			b.handleStructuralOp({ type: 'set-row-height', rowId: 'r_0', height: 41 });
+			b.handleStructuralOp({ type: 'set-row-height', rowId: 'r_1', height: 53 });
+		});
+		await expect.poll(() => block.noteText()).toContain('height: 53');
+		const note = await block.noteText();
+		expect(note, 'the first operation of the turn is in the note').toContain('height: 41');
+		expect(await writes() - before, 'one write for the turn').toBe(1);
+	});
+
 	test('the placeholder is taken before the write is queued, not after the wait', async ({ page, renderBlock }) => {
 		// The snapshot is a clone of the live container made in the same turn as the operation. A marker put into the
 		// container and taken out again in that turn is in the clone only if the clone was made in that turn; one made

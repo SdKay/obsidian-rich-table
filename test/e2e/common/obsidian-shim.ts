@@ -645,8 +645,11 @@ export class FakeVault extends FakeEvents {
 		if (!buf) throw new Error(`FakeVault.readBinary: no binary file at ${file.path}`);
 		return buf;
 	}
+	/** How many times a note was rewritten, for a test that counts writes. */
+	processCalls = 0;
 	/** Matches the real signature: the callback receives current content and returns the new content. */
 	async process(file: TFile, fn: (data: string) => string): Promise<string> {
+		this.processCalls++;
 		const next = fn(this.files.get(file.path) ?? '');
 		this.files.set(file.path, next);
 		return next;
