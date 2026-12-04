@@ -74,7 +74,10 @@ export function findBlocks(markdown: string): RichTableBlock[] {
 		if (!open) continue;
 		const indent = open[1] ?? '';
 		const fence = open[2] ?? '```';
-		const close = lines.findIndex((l, j) => j > i && new RegExp(`^\\s*${fence[0] === '`' ? '`' : '~'}{${fence.length},}\\s*$`).test(l));
+		// CommonMark: the closing fence is at least as long, indented at most three spaces past the opening one, and
+		// followed only by spaces or tabs. A deeper fence is content (a code block in a cell).
+		const closer = new RegExp(`^${indent}[ ]{0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t\\r]*$`);
+		const close = lines.findIndex((l, j) => j > i && closer.test(l));
 		if (close < 0) break;
 		blocks.push({ start: i, end: close, source: lines.slice(i + 1, close).join('\n'), indent });
 		i = close;
