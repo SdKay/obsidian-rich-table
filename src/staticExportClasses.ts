@@ -1,5 +1,7 @@
-// The classes a static export of a table can contain. Checked by test/e2e/static-export/export-classes.spec.ts: a class
-// missing here would lose its rules from the export CSS, a class listed without a use is dead weight in it.
+// The classes whose rules of styles.css a static export keeps: a selector stays in the export CSS only when every class in
+// it is listed. So it holds the classes an export contains that styles.css has a rule for; one the host's Markdown engine
+// writes and no rule uses (`external-link`) needs no place here. Checked by test/e2e/static-export/export-classes.spec.ts:
+// a class with rules missing here would lose them from the export, a class listed that no export holds is dead weight.
 export const EXPORT_CLASSES: readonly string[] = [
 	'bt-bold',
 	'bt-cal-body',

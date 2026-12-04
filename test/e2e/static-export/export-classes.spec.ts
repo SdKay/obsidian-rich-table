@@ -1,11 +1,31 @@
 import { test, expect } from '../common/test-base';
 import { EXPORT_CLASSES } from '../../../src/staticExportClasses';
+import fs from 'node:fs';
+// @ts-expect-error: a plain .mjs build helper
+import { splitRules } from '../../../static-export-css-gen.mjs';
 
 /**
- * The export's stylesheet is cut from styles.css by the classes a static export can contain (esbuild.config.mjs). The
- * list of those classes is written down in src/staticExportClasses.ts; this checks it against what exports really hold.
- * A class missing from the list loses its rules from the export; a class listed that no export holds only adds weight.
+ * The export's stylesheet is cut from styles.css by the classes a static export can contain (esbuild.config.mjs): a
+ * selector is kept only when every class in it is on the list in src/staticExportClasses.ts. This checks the list against
+ * what exports really hold. A class an export holds that is missing from the list loses rules from the export, and that
+ * is what the first check looks for; a class that no rule of styles.css uses (one the host's Markdown engine writes, such
+ * as `external-link`) loses nothing by being off the list. A class listed that no export holds only adds weight.
  */
+type Rule = { selector: string; body: string };
+const classesOf = (selector: string) => [...selector.matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map(m => m[1]!);
+const selectorsOf = (rule: Rule) => rule.selector.split(/,\s*(?![^(\[]*[)\]])/).map(x => x.trim()).filter(Boolean);
+/** The classes whose absence from the list costs a selector of styles.css its place in the export: every other class of that selector is listed. */
+function classesThatWouldCostARule(listed: Set<string>): Set<string> {
+	const cost = new Set<string>();
+	const rules: Rule[] = splitRules(fs.readFileSync('styles.css', 'utf8'));
+	for (const rule of rules) {
+		for (const selector of selectorsOf(rule)) {
+			const missing = classesOf(selector).filter(c => !listed.has(c));
+			if (missing.length === 1) cost.add(missing[0]!);
+		}
+	}
+	return cost;
+}
 const cols = `columns:\n  - { id: c_a, name: 项 }\n  - { id: c_s, name: 状态, type: task-status }\n  - { id: c_p, name: 优先级, type: priority }\n  - { id: c_r, name: 评分, type: rating }\n  - { id: c_b, name: 完成, type: boolean }\n  - { id: c_d, name: 日期, type: date }\n`;
 // The calendar opens on the current month, so the dates it must draw events for are in it.
 const now = new Date();
@@ -60,6 +80,7 @@ test('the class list matches what the exports of a representative set of tables 
 	});
 	book.forEach(c => seen.add(c));
 	const listed = new Set(EXPORT_CLASSES);
-	expect(Array.from(seen).filter(c => !listed.has(c)).sort(), 'classes in an export but not in EXPORT_CLASSES').toEqual([]);
+	const costly = classesThatWouldCostARule(listed);
+	expect(Array.from(seen).filter(c => !listed.has(c) && costly.has(c)).sort(), 'classes in an export, with a rule of styles.css that the export loses, but not in EXPORT_CLASSES').toEqual([]);
 	expect(EXPORT_CLASSES.filter(c => !seen.has(c)).sort(), 'classes in EXPORT_CLASSES that no export holds').toEqual([]);
 });
