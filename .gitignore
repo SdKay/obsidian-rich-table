@@ -32,6 +32,7 @@ tmp/
 # every run, same treatment as main.js
 /test/e2e/common/real-bundle.generated.js
 /test/e2e/issues/embed-mount/embed.generated.js
+/test/e2e/issues/embed-mount/embed-bare.generated.js
 
 # Playwright MCP tool session artifacts (screenshots/console logs)
 /.playwright-mcp/

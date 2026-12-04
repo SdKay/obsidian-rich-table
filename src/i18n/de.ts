@@ -349,6 +349,7 @@ export const de: Dict = {
 	xlsxNotFound:        'xlsx-Datei nicht gefunden: {path}',
 	xlsxEmptyWorkbook:        'Diese Arbeitsmappe hat keine sichtbaren Blätter oder keine Daten',
 	blockUnreadable: 'Rich Table kann diesen Block nicht lesen: Er ist keine Tabelle in einem Format, das dieses Plugin liest (Tabellen aus Versionen vor 1.0 werden nicht mehr unterstützt). Der Block wird unverändert angezeigt.',
+	embedDrawFailed: 'Dieser Block konnte nicht gezeichnet werden. Er wird wie geschrieben angezeigt.',
 	embedExternalSource: 'Die Zeilen dieser Tabelle stammen aus einer anderen Datei oder einer Abfrage, die diese Seite nicht laden kann. Der Block wird wie geschrieben angezeigt.',
 	openCommunityStore:  'Im Community-Store öffnen',
 };

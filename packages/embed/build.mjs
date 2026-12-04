@@ -62,5 +62,14 @@ module.exports = {
 	script: join(__dirname, 'embed.iife.js'),
 };
 `);
+// The same paths for a build step that is an ES module (a bundler config, a script with `import`).
+writeFileSync(join(dist, 'assets.js'), `import { fileURLToPath } from 'node:url';
+const here = (name) => fileURLToPath(new URL(name, import.meta.url));
+export const css = here('./rich-table.css');
+export const themeDefaults = here('./theme-defaults.css');
+export const script = here('./embed.iife.js');
+export default { css, themeDefaults, script };
+`);
+writeFileSync(join(dist, 'assets.d.ts'), 'export declare const css: string;\nexport declare const themeDefaults: string;\nexport declare const script: string;\ndeclare const assets: { css: string; themeDefaults: string; script: string };\nexport default assets;\n');
 writeFileSync(join(dist, 'assets.d.cts'), 'export declare const css: string;\nexport declare const themeDefaults: string;\nexport declare const script: string;\n');
 console.log('built @rich-table/embed');

@@ -18,8 +18,14 @@
 			"require": "./dist/placeholder.cjs"
 		},
 		"./assets": {
-			"types": "./dist/assets.d.cts",
-			"require": "./dist/assets.cjs"
+			"import": {
+				"types": "./dist/assets.d.ts",
+				"default": "./dist/assets.js"
+			},
+			"require": {
+				"types": "./dist/assets.d.cts",
+				"default": "./dist/assets.cjs"
+			}
 		},
 		"./package.json": "./package.json",
 		"./iife": "./dist/embed.iife.js",

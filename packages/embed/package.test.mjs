@@ -53,6 +53,28 @@ test('a build step in Node, which has no DOM, can write placeholders: the subpat
 	assert.ok(readFileSync(join(pkg(), 'dist/placeholder.js'), 'utf8').length < 4000, 'it carries none of the renderer');
 });
 
+test('a build step that loads plugins as CommonJS (Hexo does) can require the placeholder and the asset paths', () => {
+	writeFileSync(join(project, 'cjs-side.cjs'), `
+		const { placeholderHtml, decodeSource } = require('@rich-table/embed/placeholder');
+		const assets = require('@rich-table/embed/assets');
+		const fs = require('node:fs');
+		const html = placeholderHtml('中文 \`\`\`x\`\`\`', 1);
+		console.log(JSON.stringify({ back: decodeSource(/source="([^"]*)"/.exec(html)[1]), assets: Object.fromEntries(Object.entries(assets).map(([k, f]) => [k, fs.existsSync(f)])) }));
+	`);
+	const out = JSON.parse(run(process.execPath, ['cjs-side.cjs'], project));
+	assert.equal(out.back, '中文 ```x```');
+	assert.deepEqual(out.assets, { css: true, themeDefaults: true, script: true }, 'every path names a file that is in the package');
+});
+
+test('a build step that is an ES module can import the asset paths', () => {
+	writeFileSync(join(project, 'esm-assets.mjs'), `
+		import assets from '@rich-table/embed/assets';
+		import { existsSync } from 'node:fs';
+		console.log(JSON.stringify(Object.values(assets).map(f => existsSync(f))));
+	`);
+	assert.equal(run(process.execPath, ['esm-assets.mjs'], project).trim(), '[true,true,true]');
+});
+
 test('the module build can be imported where there is no DOM, so a host that bundles for the server does not fail on load', () => {
 	writeFileSync(join(project, 'import-only.mjs'), `await import('@rich-table/embed'); console.log('ok');`);
 	assert.equal(run(process.execPath, ['import-only.mjs'], project).trim(), 'ok');

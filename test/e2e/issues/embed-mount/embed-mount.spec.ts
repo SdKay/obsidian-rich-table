@@ -231,6 +231,82 @@ test('a block whose text changes while it is being drawn ends up showing the new
 	expect(result.cells.join('|')).toContain('apple');
 });
 
+test('a page with no YAML reader installed says so, instead of calling every block unreadable', async ({ page }) => {
+	await page.setContent('<!doctype html><body><div id="page"></div></body>');
+	await page.addStyleTag({ path: STYLES });
+	// A bundle of the embed layer that installs nothing: what a host that forgot setYamlAdapter ships.
+	await page.addScriptTag({ path: path.join(here, 'embed-bare.generated.js') });
+	const message = await page.evaluate(async source => {
+		const RT = (window as unknown as { RT: { placeholderHtml(s: string): string; mountEmbeds(r: ParentNode): Promise<unknown[]> } }).RT;
+		document.getElementById('page')!.innerHTML = RT.placeholderHtml(source);
+		try { await RT.mountEmbeds(document); return 'no error'; } catch (e) { return (e as Error).message; }
+	}, TABLE);
+	expect(message).toMatch(/setYamlAdapter/);
+	expect(await page.locator('.bt-version-banner').count(), 'it is the host\'s mistake, not a block that cannot be read').toBe(0);
+});
+
+test('a block the host\'s engine fails on is said to have failed, and the other blocks and a later call are not affected', async ({ page }) => {
+	const logged: string[] = [];
+	page.on('console', m => { if (m.type() === 'error') logged.push(m.text()); });
+	await bare(page);
+	const one = (n: number) => ['---', 'version: 2', 'columns:', '  - { id: c_a, name: A }', 'rows:', `  - { id: r_1, cells: { c_a: cell${n} } }`, '---', ''].join('\n');
+	await leave(page, [one(1), one(2)]);
+	const outcome = await page.evaluate(async () => {
+		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]> } }).RT;
+		const failing = { renderMarkdown: (md: string, el: HTMLElement) => { if (md === 'cell1') throw new Error('engine failed on cell1'); el.textContent = md; return Promise.resolve(); } };
+		try { await RT.mountEmbeds(document, failing); return 'resolved'; } catch (e) { return `rejected: ${(e as Error).message}`; }
+	});
+	expect(outcome, 'one block failing does not fail the call').toBe('resolved');
+	const embeds = page.locator('.rich-table-embed');
+	await expect(embeds.nth(0).locator('.bt-version-banner')).toBeVisible();
+	await expect(embeds.nth(0).locator('.bt-unread-source')).toContainText('cell1');
+	await expect(embeds.nth(1).locator('tbody td')).toHaveText('cell2');
+	expect(logged.join('\n'), 'the cause is in the console for the developer').toContain('engine failed on cell1');
+	// A later call, with an engine that works, draws the block that failed.
+	await page.evaluate(async () => {
+		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]> } }).RT;
+		await RT.mountEmbeds(document, { renderMarkdown: (md: string, el: HTMLElement) => { el.textContent = md; return Promise.resolve(); } });
+	});
+	await expect(embeds.nth(0).locator('tbody td')).toHaveText('cell1');
+	await expect(embeds.nth(0).locator('.bt-version-banner')).toHaveCount(0);
+});
+
+test('two calls that try a failed block again at once draw it once', async ({ page }) => {
+	await bare(page);
+	const wb = WORKBOOK;
+	await leave(page, [wb]);
+	const result = await page.evaluate(async () => {
+		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]> } }).RT;
+		// The first drawing fails, so the block holds a banner and the next calls are to draw it again.
+		await RT.mountEmbeds(document, { renderMarkdown: () => { throw new Error('first try fails'); } });
+		const working = { renderMarkdown: (md: string, el: HTMLElement) => new Promise<void>(r => window.setTimeout(() => { el.textContent = md; r(); }, 60)) };
+		await Promise.all([RT.mountEmbeds(document, working), RT.mountEmbeds(document, working), RT.mountEmbeds(document, working)]);
+		await new Promise(r => window.setTimeout(r, 300));
+		return { tabBars: document.querySelectorAll('.bt-sheet-tabbar').length, tables: document.querySelectorAll('.rich-table-embed table').length, banners: document.querySelectorAll('.bt-version-banner').length };
+	});
+	expect(result).toEqual({ tabBars: 1, tables: 1, banners: 0 });
+});
+
+test('a block that has left the page is ended the next time the page is mounted', async ({ page }) => {
+	await bare(page);
+	await leave(page, [TABLE]);
+	const live = () => page.evaluate(() => (window as unknown as { __n: number }).__n);
+	await page.evaluate(() => {
+		const w = window as unknown as { __n: number };
+		w.__n = 0;
+		const add = document.addEventListener.bind(document), remove = document.removeEventListener.bind(document);
+		document.addEventListener = ((t: string, l: EventListenerOrEventListenerObject, o?: boolean) => { w.__n++; return add(t, l, o); }) as typeof document.addEventListener;
+		document.removeEventListener = ((t: string, l: EventListenerOrEventListenerObject, o?: boolean) => { w.__n--; return remove(t, l, o); }) as typeof document.removeEventListener;
+	});
+	const before = await live();
+	await mountAll(page);
+	expect(await live(), 'a drawn table listens on the document').toBeGreaterThan(before);
+	// What an editor preview or a router does: the old content goes, new content arrives, and the page is mounted again.
+	await page.evaluate(() => { document.getElementById('page')!.innerHTML = '<p>another note</p>'; });
+	await mountAll(page);
+	expect(await live(), 'what the removed block listened to is given back').toBe(before);
+});
+
 test('ending a mounted block removes what it put on the document', async ({ page }) => {
 	await bare(page);
 	await leave(page, [TABLE]);

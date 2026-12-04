@@ -347,6 +347,7 @@ export const ja: Dict = {
 	xlsxNotFound:        'xlsx ファイルが見つかりません：{path}',
 	xlsxEmptyWorkbook:        'このブックには表示できるシートまたはデータがありません',
 	blockUnreadable: 'Rich Table はこのブロックを読み込めません。このプラグインが読める形式の表ではありません（1.0 より前のバージョンの表はサポートを終了しました）。ブロックはそのまま表示され、変更されません。',
+	embedDrawFailed: 'このブロックは描画できませんでした。記述のまま表示されます。',
 	embedExternalSource: 'この表の行は別のファイルまたはクエリから取得されるため、このページでは読み込めません。ブロックは記述のまま表示されます。',
 	openCommunityStore:  'コミュニティストアで開く',
 };
