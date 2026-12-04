@@ -1567,6 +1567,8 @@
 .bt-table .bt-th p {
 	margin: 0;
 	text-align: inherit;
+	/* A host sizes its own paragraphs (a blog's `.md-text p`); a cell's size, set on the cell, must reach this one. */
+	font-size: inherit;
 	/* Set by applyCodeLineHeightFix (renderAutofit.ts) only when this table
 	 * actually has inline code whose own rendered height needs more room than
 	 * the theme's line-height gives it — falls through to the theme's own
