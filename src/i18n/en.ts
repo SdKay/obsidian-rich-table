@@ -378,6 +378,7 @@ export const en = {
 	xlsxNotFound:        'xlsx file not found: {path}',
 	xlsxEmptyWorkbook:        'This workbook has no visible sheets or no data',
 	blockUnreadable: 'Rich Table cannot read this block: it is not a table in a format this plugin reads (tables from versions before 1.0 are no longer supported). The block is shown as written and left unchanged.',
+	embedExternalSource: 'This table\'s rows come from another file or a query, which this page cannot load. The block is shown as written.',
 	openCommunityStore:  'Open in Community Store',
 } as const;
 

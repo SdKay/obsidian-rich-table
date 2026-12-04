@@ -344,5 +344,6 @@ export const zh: Dict = {
 	xlsxNotFound:        '未找到 xlsx 文件：{path}',
 	xlsxEmptyWorkbook:        '此工作簿没有可见的工作表，或没有数据',
 	blockUnreadable: 'Rich Table 无法读取该代码块：内容不是本插件可读的表格格式（1.0 之前版本的表格已不再支持）。代码块按原文显示，不会被修改。',
+	embedExternalSource: '这张表格的内容来自另一个文件或查询，当前页面无法读取。下面按原文显示该代码块。',
 	openCommunityStore:  '前往社区商店升级',
 };

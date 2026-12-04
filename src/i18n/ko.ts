@@ -347,5 +347,6 @@ export const ko: Dict = {
 	xlsxNotFound:        'xlsx 파일을 찾을 수 없습니다: {path}',
 	xlsxEmptyWorkbook:        '이 통합 문서에는 표시할 시트나 데이터가 없습니다',
 	blockUnreadable: 'Rich Table이 이 블록을 읽을 수 없습니다. 이 플러그인이 읽을 수 있는 형식의 표가 아닙니다(1.0 이전 버전의 표는 더 이상 지원하지 않습니다). 블록은 작성된 그대로 표시되며 변경되지 않습니다.',
+	embedExternalSource: '이 표의 행은 다른 파일이나 쿼리에서 가져오며 이 페이지에서는 불러올 수 없습니다. 블록은 작성된 그대로 표시됩니다.',
 	openCommunityStore:  '커뮤니티 스토어에서 열기',
 };

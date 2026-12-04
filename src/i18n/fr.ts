@@ -349,5 +349,6 @@ export const fr: Dict = {
 	xlsxNotFound:        'Fichier xlsx introuvable : {path}',
 	xlsxEmptyWorkbook:        'Ce classeur n’a aucune feuille visible ou aucune donnée',
 	blockUnreadable: 'Rich Table ne peut pas lire ce bloc : ce n\'est pas un tableau dans un format lu par ce plugin (les tableaux des versions antérieures à 1.0 ne sont plus pris en charge). Le bloc est affiché tel quel et n\'est pas modifié.',
+	embedExternalSource: 'Les lignes de ce tableau proviennent d\'un autre fichier ou d\'une requête que cette page ne peut pas charger. Le bloc est affiché tel qu\'il est écrit.',
 	openCommunityStore:  'Ouvrir dans le magasin communautaire',
 };

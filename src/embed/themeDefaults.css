@@ -1,0 +1,57 @@
+/*
+ * The values a table needs from the page's theme, for a page that has none of Obsidian's variables. The names are
+ * Obsidian's because styles.css is written against them; a host maps its own variables onto these (see the host guide).
+ *
+ * `:where()` gives these rules no specificity: any rule of the page's, or a variable set on an ancestor of the block,
+ * wins without `!important`. A host sets only the ones it wants to differ.
+ *
+ * The menu and the notice are drawn on the page's body, outside the block, so they carry the defaults too.
+ *
+ * Light colours; a host with a dark theme sets the colour variables for its dark mode.
+ */
+:where(.rich-table-embed, .bt-cell-panel, .bt-host-notice) {
+	--background-primary: #ffffff;
+	--background-secondary: #f5f5f4;
+	--background-modifier-border: #d9d9d6;
+	--background-modifier-hover: rgba(0, 0, 0, 0.06);
+	--background-modifier-error: rgba(229, 72, 77, 0.15);
+
+	--text-normal: #222222;
+	--text-muted: #5f5f5b;
+	--text-faint: #8e8e89;
+	--text-on-accent: #ffffff;
+	--text-error: #d93036;
+	--text-warning: #b4690e;
+
+	--interactive-accent: #7c3aed;
+	--interactive-accent-hover: #6d28d9;
+	--link-color: #2563eb;
+	--link-color-hover: #1d4ed8;
+	--link-decoration: none;
+	--tag-background: rgba(124, 58, 237, 0.12);
+	--color-orange: #e67e22;
+	--color-yellow: #f1c40f;
+
+	--font-text: inherit;
+	--font-monospace: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--font-normal: 400;
+	--font-medium: 500;
+	--font-semibold: 600;
+	--font-bold: 700;
+	--font-ui-medium: 14px;
+	--font-ui-small: 13px;
+	--font-ui-smaller: 12px;
+
+	--size-4-1: 4px;
+	--size-4-2: 8px;
+	--size-4-3: 12px;
+	--size-4-4: 16px;
+	--size-4-5: 20px;
+	--size-4-6: 24px;
+	--radius-s: 4px;
+	--radius-m: 6px;
+	--icon-s: 14px;
+	--layer-popover: 30;
+	--shadow-s: 0 1px 3px rgba(0, 0, 0, 0.15);
+	--shadow-m: 0 4px 12px rgba(0, 0, 0, 0.2);
+}

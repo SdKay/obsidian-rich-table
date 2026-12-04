@@ -1,0 +1,67 @@
+/**
+ * How a host hands a block to the page. The host's Markdown pipeline cannot draw a table, so where it meets a
+ * ` ```rich-table ` fence it writes a placeholder element carrying the block's text; the page finds the placeholders and
+ * draws into them (mount.ts). Every host writes the same placeholder, so the page side is one piece of code.
+ *
+ * The text travels as base64 of its UTF-8 bytes: an attribute value needs no escaping, and no Markdown or HTML
+ * processor between the pipeline and the page can alter it.
+ */
+
+export const EMBED_CLASS = 'rich-table-embed';
+export const EMBED_SOURCE_ATTR = 'data-rich-table-source';
+/** Where the block sits in its note, 0-based, among the note's rich-table blocks; the host sets it when it can write back. */
+export const EMBED_INDEX_ATTR = 'data-rich-table-index';
+
+function toBase64(bytes: Uint8Array): string {
+	let binary = '';
+	for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	return btoa(binary);
+}
+
+function fromBase64(text: string): Uint8Array {
+	const binary = atob(text);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	return bytes;
+}
+
+/** The block's text as an attribute value. */
+export function encodeSource(source: string): string {
+	return toBase64(new TextEncoder().encode(source));
+}
+
+/** The block's text from an attribute value; null when it is not one `encodeSource` wrote. */
+export function decodeSource(value: string): string | null {
+	try {
+		return new TextDecoder('utf-8', { fatal: true }).decode(fromBase64(value));
+	} catch {
+		return null;
+	}
+}
+
+const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The placeholder's markup, for a host that writes HTML. `index` is the block's position among its note's blocks. */
+export function placeholderHtml(source: string, index?: number): string {
+	const at = index === undefined ? '' : ` ${EMBED_INDEX_ATTR}="${index}"`;
+	return `<div class="${EMBED_CLASS}" ${EMBED_SOURCE_ATTR}="${escapeAttr(encodeSource(source))}"${at}></div>`;
+}
+
+export interface FoundEmbed {
+	element: HTMLElement;
+	source: string;
+	/** Position among the note's blocks when the host wrote one. */
+	index: number | undefined;
+}
+
+/** The placeholders under `root`, in page order, with their text. A placeholder whose text cannot be read is left out. */
+export function findEmbeds(root: ParentNode): FoundEmbed[] {
+	const found: FoundEmbed[] = [];
+	for (const element of Array.from(root.querySelectorAll<HTMLElement>(`.${EMBED_CLASS}`))) {
+		const source = decodeSource(element.getAttribute(EMBED_SOURCE_ATTR) ?? '');
+		if (source === null) continue;
+		const index = element.getAttribute(EMBED_INDEX_ATTR);
+		found.push({ element, source, index: index === null || !/^\d+$/.test(index) ? undefined : Number(index) });
+	}
+	return found;
+}

@@ -2104,6 +2104,22 @@
 	overflow-y: auto;
 }
 
+/* The short message the default host (embed/defaultHost.ts) shows where the page has no notice of its own. */
+.bt-host-notice {
+	position: fixed;
+	bottom: var(--size-4-4);
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: var(--layer-popover);
+	padding: 6px 14px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-m);
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
 .bt-cp-item {
 	display: flex;
 	align-items: center;

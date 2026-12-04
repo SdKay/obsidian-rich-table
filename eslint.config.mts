@@ -44,4 +44,14 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		// The embed layer is for pages that are not Obsidian. It has to work before the element helpers these rules ask for
+		// exist (it is what installs them) and must not name a window other than the one it is given, so the two rules that
+		// steer code toward Obsidian's helpers do not apply to it. Every other rule does.
+		files: ['src/embed/**/*.ts'],
+		rules: {
+			'obsidianmd/prefer-create-el': 'off',
+			'obsidianmd/no-global-this': 'off',
+		},
+	},
 );

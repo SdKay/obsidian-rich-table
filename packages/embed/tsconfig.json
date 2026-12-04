@@ -1,0 +1,17 @@
+{
+	"extends": "../../tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"inlineSourceMap": false,
+		"inlineSources": false,
+		"outDir": "dist/types",
+		"rootDir": "../../src",
+		"types": []
+	},
+	"include": [
+		"../../src/embed/index.ts",
+		"../../src/embed/domGlobals.d.ts"
+	]
+}

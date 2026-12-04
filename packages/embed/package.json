@@ -1,0 +1,40 @@
+{
+	"name": "@rich-table/embed",
+	"version": "0.0.0",
+	"description": "Draw rich-table blocks in a web page, a web view or a static site. No Obsidian.",
+	"private": true,
+	"type": "module",
+	"main": "./dist/embed.js",
+	"module": "./dist/embed.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/embed.js"
+		},
+		"./placeholder": {
+			"types": "./dist/placeholder.d.ts",
+			"import": "./dist/placeholder.js",
+			"require": "./dist/placeholder.cjs"
+		},
+		"./assets": {
+			"types": "./dist/assets.d.cts",
+			"require": "./dist/assets.cjs"
+		},
+		"./package.json": "./package.json",
+		"./iife": "./dist/embed.iife.js",
+		"./rich-table.css": "./dist/rich-table.css",
+		"./theme-defaults.css": "./dist/theme-defaults.css"
+	},
+	"files": [
+		"dist"
+	],
+	"sideEffects": [
+		"./src/yaml.ts",
+		"./src/iife.ts",
+		"./dist/embed.iife.js"
+	],
+	"engines": {
+		"node": ">=18"
+	}
+}

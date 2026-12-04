@@ -9,7 +9,7 @@
 		"build": "node esbuild.config.mjs generate && tsc -noEmit -skipLibCheck && eslint . && node esbuild.config.mjs production && node esbuild.config.mjs cli",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"test:package": "node --test packages/core/package.test.mjs",
+		"test:package": "node --test packages/core/package.test.mjs packages/embed/package.test.mjs",
 		"perf": "tsc -p tsconfig.perf.json && playwright test -c playwright.perf.config.ts",
 		"perf:standard": "PERF_TIER=standard npm run perf",
 		"perf:full": "PERF_TIER=full npm run perf",
