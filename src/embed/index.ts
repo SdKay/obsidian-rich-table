@@ -15,3 +15,5 @@ export { setYamlAdapter } from '../yamlAdapter';
 export type { YamlAdapter } from '../yamlAdapter';
 export { setLanguageSource } from '../i18n';
 export type { MountOptions, Mounted } from './mount';
+export { watchEmbeds } from './watch';
+export type { WatchOptions, Watcher } from './watch';

@@ -382,6 +382,121 @@ test('a sheet that fails to draw keeps the tabs, so the others can still be read
 	expect(state.back, 'the first sheet can be read again and the block is no longer failed').toEqual({ failed: false, cell: 'apple', banner: false });
 });
 
+type Watcher = { schedule(): void; observe(): void; stop(): void; settled(): Promise<void> };
+type WatchApi = { watchEmbeds(r: ParentNode, o?: unknown): Watcher; placeholderHtml(s: string): string };
+
+// The number of times a page is mounted is the number of times it is searched for placeholders, so a root that counts
+// its searches counts the mountings, whether or not they find anything new to draw.
+const countingRoot = (el: HTMLElement) => {
+	const root = { searches: 0, node: el };
+	const original = el.querySelectorAll.bind(el);
+	el.querySelectorAll = ((sel: string) => { root.searches++; return original(sel); }) as typeof el.querySelectorAll;
+	return root;
+};
+
+test('a watcher joins the calls that come close together into one mounting', async ({ page }) => {
+	await bare(page);
+	await leave(page, [TABLE]);
+	const searches = await page.evaluate(async (counting) => {
+		const root = (new Function('el', `return (${counting})(el)`))(document.getElementById('page')) as { searches: number; node: HTMLElement };
+		const watcher = (window as unknown as { RT: WatchApi }).RT.watchEmbeds(root.node, { debounceMs: 60 });
+		for (let i = 0; i < 6; i++) { watcher.schedule(); await new Promise(r => window.setTimeout(r, 5)); }
+		await watcher.settled();
+		const afterBurst = root.searches;
+		watcher.stop();
+		return afterBurst;
+	}, countingRoot.toString());
+	expect(searches, 'six calls close together are one mounting').toBe(1);
+});
+
+test('a watcher that observes the page mounts when a block arrives, and not for anything else, including what its own drawing adds', async ({ page }) => {
+	await bare(page);
+	const result = await page.evaluate(async ({ counting, block }) => {
+		const host = document.getElementById('page')!;
+		const root = (new Function('el', `return (${counting})(el)`))(host) as { searches: number; node: HTMLElement };
+		const watcher = (window as unknown as { RT: WatchApi }).RT.watchEmbeds(root.node, { debounceMs: 20 });
+		watcher.observe();
+		const wait = (ms: number) => new Promise(r => window.setTimeout(r, ms));
+		// Content that is not a block: nothing to mount.
+		for (let i = 0; i < 3; i++) { host.appendChild(document.createElement('p')).textContent = `text ${i}`; await wait(5); }
+		await wait(150);
+		const forOtherContent = root.searches;
+		// A block arrives: one mounting, and the table it draws changes the page too, which must not ask for another.
+		host.insertAdjacentHTML('beforeend', (window as unknown as { RT: WatchApi }).RT.placeholderHtml(block));
+		await wait(500);
+		const afterBlock = root.searches;
+		const tables = document.querySelectorAll('.rich-table-embed table').length;
+		watcher.stop();
+		return { forOtherContent, afterBlock, tables };
+	}, { counting: countingRoot.toString(), block: TABLE });
+	expect(result.forOtherContent, 'text arriving is not a block').toBe(0);
+	expect(result.tables).toBe(1);
+	expect(result.afterBlock, 'one mounting for the block; drawing it is not another').toBe(1);
+});
+
+test('a watcher that has been stopped does not mount, and the call it had waiting is dropped', async ({ page }) => {
+	await bare(page);
+	const result = await page.evaluate(async ({ counting, block }) => {
+		const host = document.getElementById('page')!;
+		const root = (new Function('el', `return (${counting})(el)`))(host) as { searches: number; node: HTMLElement };
+		const watcher = (window as unknown as { RT: WatchApi }).RT.watchEmbeds(root.node, { debounceMs: 40 });
+		watcher.observe();
+		watcher.schedule();
+		watcher.stop();
+		host.insertAdjacentHTML('beforeend', (window as unknown as { RT: WatchApi }).RT.placeholderHtml(block));
+		watcher.schedule();
+		await new Promise(r => window.setTimeout(r, 300));
+		return { searches: root.searches, tables: document.querySelectorAll('.rich-table-embed table').length };
+	}, { counting: countingRoot.toString(), block: TABLE });
+	expect(result).toEqual({ searches: 0, tables: 0 });
+});
+
+test('stopping a watcher lets go of its observer and its waiting timer', async ({ page }) => {
+	await bare(page);
+	const released = await page.evaluate(async () => {
+		const w = window as unknown as { RT: WatchApi; MutationObserver: typeof MutationObserver; clearTimeout: typeof clearTimeout };
+		let disconnected = 0, cleared = 0, observers = 0;
+		const RealObserver = w.MutationObserver;
+		w.MutationObserver = class extends RealObserver { constructor(cb: MutationCallback) { super(cb); observers++; } disconnect() { disconnected++; super.disconnect(); } } as typeof MutationObserver;
+		const realClear = w.clearTimeout;
+		w.clearTimeout = ((id?: number) => { cleared++; return realClear(id); }) as typeof clearTimeout;
+		const watcher = w.RT.watchEmbeds(document, { debounceMs: 500 });
+		watcher.observe();
+		watcher.schedule();
+		const before = { cleared, disconnected };
+		watcher.stop();
+		w.MutationObserver = RealObserver; w.clearTimeout = realClear;
+		return { observers, before, after: { cleared, disconnected } };
+	});
+	expect(released.observers).toBe(1);
+	expect(released.after.disconnected - released.before.disconnected, 'the observer is disconnected').toBe(1);
+	expect(released.after.cleared - released.before.cleared, 'the waiting timer is cleared').toBe(1);
+});
+
+test('a watcher on a page in another window uses that window\'s observer and timer', async ({ page }) => {
+	await bare(page);
+	const used = await page.evaluate(async ({ block }) => {
+		const frame = document.body.appendChild(document.createElement('iframe'));
+		const inner = frame.contentWindow as Window & typeof globalThis;
+		inner.document.body.innerHTML = '<div id="page"></div>';
+		const seen = { observer: 0, timer: 0 };
+		const Real = inner.MutationObserver;
+		inner.MutationObserver = class extends Real { constructor(cb: MutationCallback) { super(cb); seen.observer++; } } as typeof MutationObserver;
+		const realSet = inner.setTimeout.bind(inner);
+		inner.setTimeout = ((fn: TimerHandler, ms?: number) => { seen.timer++; return realSet(fn, ms); }) as typeof setTimeout;
+		const host = inner.document.getElementById('page')!;
+		const watcher = (window as unknown as { RT: WatchApi }).RT.watchEmbeds(host, { debounceMs: 10 });
+		watcher.observe();
+		watcher.schedule();
+		await watcher.settled();
+		watcher.stop();
+		void block;
+		return seen;
+	}, { block: TABLE });
+	expect(used.observer, 'the observer belongs to the window the page is in').toBe(1);
+	expect(used.timer, 'so does the timer').toBeGreaterThan(0);
+});
+
 test('ending a mounted block removes what it put on the document', async ({ page }) => {
 	await bare(page);
 	await leave(page, [TABLE]);
