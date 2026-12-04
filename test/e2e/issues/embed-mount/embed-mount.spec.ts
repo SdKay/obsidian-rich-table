@@ -265,7 +265,7 @@ test('a block the host\'s engine fails on is said to have failed, and the other 
 	// A later call, with an engine that works, draws the block that failed.
 	await page.evaluate(async () => {
 		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]> } }).RT;
-		await RT.mountEmbeds(document, { renderMarkdown: (md: string, el: HTMLElement) => { el.textContent = md; return Promise.resolve(); } });
+		await RT.mountEmbeds(document, { retryFailed: true, renderMarkdown: (md: string, el: HTMLElement) => { el.textContent = md; return Promise.resolve(); } });
 	});
 	await expect(embeds.nth(0).locator('tbody td')).toHaveText('cell1');
 	await expect(embeds.nth(0).locator('.bt-version-banner')).toHaveCount(0);
@@ -279,7 +279,7 @@ test('two calls that try a failed block again at once draw it once', async ({ pa
 		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]> } }).RT;
 		// The first drawing fails, so the block holds a banner and the next calls are to draw it again.
 		await RT.mountEmbeds(document, { renderMarkdown: () => { throw new Error('first try fails'); } });
-		const working = { renderMarkdown: (md: string, el: HTMLElement) => new Promise<void>(r => window.setTimeout(() => { el.textContent = md; r(); }, 60)) };
+		const working = { retryFailed: true, renderMarkdown: (md: string, el: HTMLElement) => new Promise<void>(r => window.setTimeout(() => { el.textContent = md; r(); }, 60)) };
 		await Promise.all([RT.mountEmbeds(document, working), RT.mountEmbeds(document, working), RT.mountEmbeds(document, working)]);
 		await new Promise(r => window.setTimeout(r, 300));
 		return { tabBars: document.querySelectorAll('.bt-sheet-tabbar').length, tables: document.querySelectorAll('.rich-table-embed table').length, banners: document.querySelectorAll('.bt-version-banner').length };
@@ -305,6 +305,81 @@ test('a block that has left the page is ended the next time the page is mounted'
 	await page.evaluate(() => { document.getElementById('page')!.innerHTML = '<p>another note</p>'; });
 	await mountAll(page);
 	expect(await live(), 'what the removed block listened to is given back').toBe(before);
+});
+
+test('a block whose rows come from a file or a query is not drawn as a table, whether or not it also names columns', async ({ page }) => {
+	await bare(page);
+	const withColumns = '---\nversion: 2\nxlsxSource: { path: data.xlsx }\ncolumns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_1, cells: { c_a: stale } }\n---\n';
+	const tasks = '---\nversion: 2\ntasks: { query: "not done" }\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n---\n';
+	const secondSheet = ['---', 'version: 3', 'sheets:', '  - id: s_1', '    name: Own', '    columns:', '      - { id: c_a, name: A }', '    rows:', '      - { id: r_1, cells: { c_a: own } }',
+		'  - id: s_2', '    name: From a file', '    xlsxSource: { path: data.xlsx }', '    columns:', '      - { id: c_a, name: A }', '    rows: []', '---', ''].join('\n');
+	await leave(page, [withColumns, tasks, secondSheet]);
+	await mountAll(page);
+	const embeds = page.locator('.rich-table-embed');
+	for (const i of [0, 1]) {
+		await expect(embeds.nth(i).locator('.bt-version-banner')).toContainText('another file or a query');
+		await expect(embeds.nth(i).locator('table')).toHaveCount(0);
+	}
+	// A workbook with one sheet of its own and one from a file: the sheet from the file says so, the other is drawn.
+	await expect(embeds.nth(2).locator('.bt-sheet-tab')).toHaveText(['Own', 'From a file']);
+	await expect(embeds.nth(2).locator('tbody td')).toHaveText('own');
+	await embeds.nth(2).locator('.bt-sheet-tab', { hasText: 'From a file' }).click();
+	await expect(embeds.nth(2).locator('.bt-version-banner')).toContainText('another file or a query');
+	await expect(embeds.nth(2).locator('.bt-sheet-tab')).toHaveText(['Own', 'From a file']);
+});
+
+test('a block that failed is not drawn again by a page that mounts on every change, unless it is asked to', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+	await bare(page);
+	await leave(page, [TABLE]);
+	await page.evaluate(async () => {
+		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]> } }).RT;
+		const failing = { renderMarkdown: () => { throw new Error('always fails'); } };
+		// An observer that mounts again on every change, as an editor preview or a viewer does. The banner is a change.
+		new MutationObserver(() => void RT.mountEmbeds(document, failing)).observe(document.body, { childList: true, subtree: true });
+		await RT.mountEmbeds(document, failing);
+		for (let i = 0; i < 5; i++) { document.body.appendChild(document.createElement('p')); await new Promise(r => window.setTimeout(r, 40)); }
+		await new Promise(r => window.setTimeout(r, 300));
+	});
+	expect(errors.filter(e => e.includes('could not be drawn')), 'it failed once and was left as a banner').toHaveLength(1);
+});
+
+test('a drawing that was waited on when the block was drawn again gives up and leaves one tab bar', async ({ page }) => {
+	await bare(page);
+	await leave(page, [WORKBOOK]);
+	const bars = await page.evaluate(async ({ next }) => {
+		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<unknown[]>; encodeSource(s: string): string } }).RT;
+		const slow = { renderMarkdown: (md: string, el: HTMLElement) => new Promise<void>(r => window.setTimeout(() => { el.textContent = md; r(); }, 120)) };
+		await RT.mountEmbeds(document, slow);
+		// Click the second tab: its drawing is slow. While it is awaited the block's text changes and it is drawn again.
+		(document.querySelectorAll('.bt-sheet-tab')[1] as HTMLElement).click();
+		await new Promise(r => window.setTimeout(r, 30));
+		document.querySelector('.rich-table-embed')!.setAttribute('data-rich-table-source', RT.encodeSource(next));
+		await RT.mountEmbeds(document, slow);
+		await new Promise(r => window.setTimeout(r, 500));
+		return { tabBars: document.querySelectorAll('.bt-sheet-tabbar').length, tabs: document.querySelectorAll('.bt-sheet-tab').length };
+	}, { next: WORKBOOK.replace('name: Fruit', 'name: Fruit2') });
+	expect(bars).toEqual({ tabBars: 1, tabs: 2 });
+});
+
+test('a sheet that fails to draw keeps the tabs, so the others can still be read, and drawing it again is asked for', async ({ page }) => {
+	await bare(page);
+	await leave(page, [WORKBOOK]);
+	const state = await page.evaluate(async () => {
+		const RT = (window as unknown as { RT: { mountEmbeds(r: ParentNode, o?: unknown): Promise<Array<{ failed: boolean }>> } }).RT;
+		// The engine fails on the second sheet's content only.
+		const engine = (md: string, el: HTMLElement) => { if (md === 'leek') throw new Error('no leek'); el.textContent = md; return Promise.resolve(); };
+		const [mounted] = await RT.mountEmbeds(document, { renderMarkdown: engine });
+		(document.querySelectorAll('.bt-sheet-tab')[1] as HTMLElement).click();
+		await new Promise(r => window.setTimeout(r, 300));
+		const onFailure = { failed: mounted!.failed, tabs: document.querySelectorAll('.bt-sheet-tab').length, banner: !!document.querySelector('.bt-version-banner') };
+		(document.querySelectorAll('.bt-sheet-tab')[0] as HTMLElement).click();
+		await new Promise(r => window.setTimeout(r, 300));
+		return { onFailure, back: { failed: mounted!.failed, cell: document.querySelector('tbody td')?.textContent ?? null, banner: !!document.querySelector('.bt-version-banner') } };
+	});
+	expect(state.onFailure).toEqual({ failed: true, tabs: 2, banner: true });
+	expect(state.back, 'the first sheet can be read again and the block is no longer failed').toEqual({ failed: false, cell: 'apple', banner: false });
 });
 
 test('ending a mounted block removes what it put on the document', async ({ page }) => {
