@@ -1,5 +1,5 @@
 // What a user of @rich-table/embed gets, checked the way they get it: the package is built, packed and installed into an
-// empty project that has no Obsidian, and its script build is loaded by a page. `npm run test:package`.
+// empty project that has no Obsidian. What needs a browser is in package.browser.test.mjs. `npm run test:package`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +7,6 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, existsSync, readdirSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
@@ -57,26 +56,4 @@ test('a build step in Node, which has no DOM, can write placeholders: the subpat
 test('the module build can be imported where there is no DOM, so a host that bundles for the server does not fail on load', () => {
 	writeFileSync(join(project, 'import-only.mjs'), `await import('@rich-table/embed'); console.log('ok');`);
 	assert.equal(run(process.execPath, ['import-only.mjs'], project).trim(), 'ok');
-});
-
-test('a page that loads only the script build and the stylesheet draws a workbook and switches its sheets', async () => {
-	const browser = await chromium.launch();
-	try {
-		const page = await browser.newPage();
-		const errors = [];
-		page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
-		await page.setContent('<!doctype html><body><div id="host"></div></body>');
-		await page.addStyleTag({ path: join(pkg(), 'dist/theme-defaults.css') });
-		await page.addStyleTag({ path: join(pkg(), 'dist/rich-table.css') });
-		await page.addScriptTag({ path: join(pkg(), 'dist/embed.iife.js') });
-		await page.evaluate(async block => {
-			document.getElementById('host').innerHTML = window.RichTable.placeholderHtml(block);
-			await window.RichTable.mountEmbeds(document);
-		}, BLOCK);
-		assert.equal(await page.locator('.bt-sheet-tab').allInnerTexts().then(t => t.join(',')), 'One,Two');
-		assert.equal(await page.locator('tbody td').first().innerText(), '2026-07-17', 'a date stays text: the script build reads YAML with the core schema');
-		await page.locator('.bt-sheet-tab', { hasText: 'Two' }).click();
-		await page.waitForFunction(() => document.querySelector('tbody td')?.textContent === 'other');
-		assert.deepEqual(errors, []);
-	} finally { await browser.close(); }
 });

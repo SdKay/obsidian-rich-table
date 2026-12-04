@@ -48,6 +48,9 @@ jobs:
       # Two workers: this is a check that has to be steady, not the fastest one. The suite is not made to run flat out
       # (see CLAUDE.md), and a timeout from a starved runner is not a finding.
       - run: npx playwright test --workers=2
+      # The embed package as a page gets it, from the installed package: it needs the browser installed above.
+      - run: npm run test:package:browser
+        if: ${{ !cancelled() }}
       - name: Keep the traces of what failed
         if: failure()
         uses: actions/upload-artifact@v4
