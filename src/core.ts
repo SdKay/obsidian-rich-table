@@ -65,19 +65,41 @@ export interface RichTableBlock {
 	indent: string;
 }
 
-/** Finds every ```rich-table fenced block in a note, in order. */
+/**
+ * The line that closes the fence opened at `lines[from]` by `indent` and `fence`: at least as long, of the same
+ * character, indented at most three spaces past the opening one, and followed only by spaces or tabs (CommonMark). A
+ * deeper fence is content (a code block in a cell). -1 when there is none.
+ */
+function closingLine(lines: string[], from: number, indent: string, fence: string): number {
+	const closer = new RegExp(`^${indent}[ ]{0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t\\r]*$`);
+	for (let j = from + 1; j < lines.length; j++) if (closer.test(lines[j] ?? '')) return j;
+	return -1;
+}
+
+/**
+ * Finds every ```rich-table fenced block in a note, in order. A fence of another kind hides what is inside it: a block
+ * written there as an example is content, not a block, as in Obsidian, so the index of a block is the one the reader
+ * counts. A fence that is never closed runs to the end of the note, as CommonMark has it.
+ *
+ * It reads lines, not Markdown: a block inside an indented code block or an HTML comment is still found.
+ */
 export function findBlocks(markdown: string): RichTableBlock[] {
 	const lines = markdown.split('\n');
 	const blocks: RichTableBlock[] = [];
 	for (let i = 0; i < lines.length; i++) {
-		const open = /^([ \t]*)(`{3,}|~{3,})\s*rich-table\s*$/.exec(lines[i] ?? '');
+		const open = /^([ \t]*)(`{3,}|~{3,})([^\r]*)\r?$/.exec(lines[i] ?? '');
 		if (!open) continue;
 		const indent = open[1] ?? '';
 		const fence = open[2] ?? '```';
-		// CommonMark: the closing fence is at least as long, indented at most three spaces past the opening one, and
-		// followed only by spaces or tabs. A deeper fence is content (a code block in a cell).
-		const closer = new RegExp(`^${indent}[ ]{0,3}${fence[0] === '`' ? '`' : '~'}{${fence.length},}[ \\t\\r]*$`);
-		const close = lines.findIndex((l, j) => j > i && closer.test(l));
+		const info = (open[3] ?? '').trim();
+		// A backtick fence's info string cannot hold a backtick; the line is then text.
+		if (fence[0] === '`' && info.includes('`')) continue;
+		const close = closingLine(lines, i, indent, fence);
+		if (info !== 'rich-table') {
+			if (close < 0) break;
+			i = close;
+			continue;
+		}
 		if (close < 0) break;
 		blocks.push({ start: i, end: close, source: lines.slice(i + 1, close).join('\n'), indent });
 		i = close;

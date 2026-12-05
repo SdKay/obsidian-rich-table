@@ -71,6 +71,49 @@ describe('findBlocks', () => {
 		expect(findBlocks(`\`\`\`rich-table\n${BLOCK}\n   \`\`\`\n`)).toHaveLength(1);
 		expect(findBlocks(`\`\`\`rich-table\n${BLOCK}\n    \`\`\`\n`)).toEqual([]);
 	});
+	// Inside another fenced code block every line is content (CommonMark), so a rich-table fence shown there as an
+	// example is not a block: Obsidian does not draw it, and it must not take a number that a real block's index counts.
+	describe('inside another fence', () => {
+		const real = `\`\`\`rich-table\n${BLOCK}\n\`\`\`\n`;
+		it('a block shown as an example in a markdown fence is not a block', () => {
+			const note = `\`\`\`\`md\n\`\`\`rich-table\n${BLOCK}\n\`\`\`\n\`\`\`\`\n\n${real}`;
+			const found = findBlocks(note);
+			expect(found).toHaveLength(1);
+			expect(found[0]?.start).toBe(note.split('\n').length - real.split('\n').length);
+		});
+		it('numbers only the real blocks, so an edit by index lands on the one the reader sees', () => {
+			const example = `~~~markdown\n\`\`\`rich-table\n${BLOCK}\n\`\`\`\n~~~\n\n`;
+			const note = `${real}\n${example}${real.replace('version: 2', 'version: 2\nname: second')}`;
+			const found = findBlocks(note);
+			expect(found).toHaveLength(2);
+			expect(found[1]?.source).toContain('name: second');
+		});
+		it('a fence of the other kind, or a shorter one, does not close the outer fence', () => {
+			expect(findBlocks(`\`\`\`\`md\n\`\`\`\n~~~\n\`\`\`rich-table\n${BLOCK}\n\`\`\`\n\`\`\`\`\n`)).toEqual([]);
+			expect(findBlocks(`~~~~\n~~~\n\`\`\`rich-table\n${BLOCK}\n\`\`\`\n~~~~\n`)).toEqual([]);
+		});
+		it('a block after the outer fence has closed is found again', () => {
+			expect(findBlocks(`\`\`\`js\nx\n\`\`\`\n${real}`)).toHaveLength(1);
+			expect(findBlocks(`\`\`\`\n\`\`\`\n${real}`)).toHaveLength(1);
+		});
+		it('an outer fence that is never closed runs to the end of the note, as CommonMark has it', () => {
+			// The block below is written with ~~~ so that nothing in it can close the backtick fence.
+			expect(findBlocks(`\`\`\`md\n~~~rich-table\n${BLOCK}\n~~~\n`)).toEqual([]);
+			expect(findBlocks(`before\n\`\`\`md\n~~~rich-table\n${BLOCK}\n~~~\n\ntext\n`)).toEqual([]);
+		});
+		it('an indented fence, as in a list, is an outer fence too, and a block inside it is not a block', () => {
+			expect(findBlocks(`- item\n\n  \`\`\`md\n  \`\`\`rich-table\n  ${BLOCK}\n  \`\`\`\n  \`\`\`\n`)).toEqual([]);
+			expect(findBlocks(`- item\n\n  \`\`\`js\n  x\n  \`\`\`\n\n  ${real.split('\n').join('\n  ')}`)).toHaveLength(1);
+		});
+		it('line ends of CRLF do not hide an outer fence or a block', () => {
+			const crlf = (text: string) => text.replace(/\n/g, '\r\n');
+			expect(findBlocks(crlf(`\`\`\`\`md\n${real}\`\`\`\`\n`))).toEqual([]);
+			expect(findBlocks(crlf(`\`\`\`js\nx\n\`\`\`\n${real}`))).toHaveLength(1);
+		});
+		it('a backtick fence whose info string has a backtick is not a fence', () => {
+			expect(findBlocks(`\`\`\`a\`b\n${real}`)).toHaveLength(1);
+		});
+	});
 });
 
 describe('editBlock', () => {
