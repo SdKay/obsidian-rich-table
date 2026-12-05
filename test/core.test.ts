@@ -53,6 +53,24 @@ describe('findBlocks', () => {
 	it('an unclosed block is ignored rather than swallowing the rest', () => {
 		expect(findBlocks(`\`\`\`rich-table\n${BLOCK}\n`)).toEqual([]);
 	});
+	it('a fence indented deeper than the opening one is content, not the end (a code block in a cell)', () => {
+		const inner = 'columns:\n  - { id: c_a, name: A }\nrows:\n  - id: r_1\n    cells:\n      c_a: |-\n        ```python\n        x = 1\n        ```\n      c_b: tail\n---';
+		const note = `before\n\`\`\`rich-table\n---\n${inner}\n\`\`\`\nafter\n`;
+		const [b] = findBlocks(note);
+		expect(b?.end).toBe(note.split('\n').lastIndexOf('```'));
+		expect(b?.source.endsWith('c_b: tail\n---')).toBe(true);
+	});
+	it('a block in a list item closes at a fence with the same indent, and a deeper fence in it is content', () => {
+		const note = `- item\n  \`\`\`rich-table\n  columns: []\n  c: |-\n      \`\`\`js\n      y\n      \`\`\`\n  \`\`\`\n- next\n`;
+		const [b] = findBlocks(note);
+		expect(b?.indent).toBe('  ');
+		expect(b?.end).toBe(7);
+	});
+	it('a closing fence may be indented up to three spaces more than the opening one, and must be as long', () => {
+		expect(findBlocks(`\`\`\`\`rich-table\n${BLOCK}\n\`\`\`\n\`\`\`\`\n`)[0]?.end).toBe(1 + BLOCK.split('\n').length + 1);
+		expect(findBlocks(`\`\`\`rich-table\n${BLOCK}\n   \`\`\`\n`)).toHaveLength(1);
+		expect(findBlocks(`\`\`\`rich-table\n${BLOCK}\n    \`\`\`\n`)).toEqual([]);
+	});
 });
 
 describe('editBlock', () => {
