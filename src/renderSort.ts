@@ -61,7 +61,9 @@ export function sortRowsByColumn(
 	rows: RowDefV2[], columns: ColumnDefV2[], sortColId: string, dir: 'asc' | 'desc', registry: ChoiceRegistry,
 ): RowDefV2[] {
 	const typeId = columns.find(c => c.id === sortColId)?.type;
-	const compare: Comparator = typeId ? (TYPE_COMPARATORS[typeId] ?? compareChoiceCellValue) : compareGenericCellValue;
+	// A type name is text a person wrote: only the comparators this table defines count, not what every object has (`constructor`).
+	const own = typeId !== undefined && Object.prototype.hasOwnProperty.call(TYPE_COMPARATORS, typeId) ? TYPE_COMPARATORS[typeId] : undefined;
+	const compare: Comparator = typeId ? (own ?? compareChoiceCellValue) : compareGenericCellValue;
 	const sign = dir === 'asc' ? 1 : -1;
 	const sorted = [...rows];
 	sorted.sort((a, b) => compare(a.cells[sortColId] ?? '', b.cells[sortColId] ?? '', sign, registry, typeId ?? ''));

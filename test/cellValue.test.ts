@@ -110,6 +110,16 @@ describe('sorting a column', () => {
 		expect(order(['Infinity', '5', '1e3', '0x10'])).toEqual(['5', '0x10', '1e3', 'Infinity']);
 	});
 
+	// A column's type is text a person wrote. A name an object has of its own (`constructor`, `toString`) is not a type this
+	// format defines, so the column is sorted as one of an unknown type, the same as any other name nobody registered.
+	it.each(['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__', 'isPrototypeOf'])('a column of the type %j is sorted as one of an unregistered type', name => {
+		const typed: ColumnDefV2[] = [{ id: 'c', name: 'C', type: name }];
+		const plain: ColumnDefV2[] = [{ id: 'c', name: 'C', type: 'no-such-type-anyone-wrote' }];
+		const values = ['b', '', '10', 'a', '2', '  '];
+		expect(order(values, 'asc', typed)).toEqual(order(values, 'asc', plain));
+		expect(order(values, 'desc', typed)).toEqual(order(values, 'desc', plain));
+	});
+
 	it('reverses the order inside each group only', () => {
 		expect(order(['b', '', '10', 'a', '2'], 'desc')).toEqual(['10', '2', 'b', 'a', '']);
 	});
