@@ -17,11 +17,13 @@ export function parseCellDate(value: string): CellDate | null {
 	const m = DATE.exec(trimBlank(value));
 	if (!m) return null;
 	const year = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
-	const probe = new Date(2000, month - 1, day);
-	probe.setFullYear(year);
-	if (probe.getFullYear() !== year || probe.getMonth() !== month - 1 || probe.getDate() !== day) return null;
+	if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
 	return { year, month, day };
 }
+
+/** The proleptic Gregorian calendar, which has a year 0 and is the same in every time zone: no machine's `Date` is asked. */
+const isLeapYear = (year: number): boolean => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+const daysInMonth = (year: number, month: number): number => (month === 2 ? (isLeapYear(year) ? 29 : 28) : [4, 6, 9, 11].includes(month) ? 30 : 31);
 
 /** A date as a number that orders like the calendar. */
 export const dateKey = (d: CellDate): number => d.year * 10000 + d.month * 100 + d.day;

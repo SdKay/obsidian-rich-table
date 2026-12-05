@@ -20,6 +20,26 @@ describe('which text is a date', () => {
 			expect(parseCellDate(text)).toBeNull();
 		});
 
+	// The rule is the proleptic Gregorian calendar, whatever the machine's time zone is: a date a zone skipped once (30 December 2011
+	// does not exist in Samoa) is a date, and the leap-year rule is the Gregorian one for every year.
+	it.each([
+		['2011-12-30', 2011, 12, 30], ['2000-02-29', 2000, 2, 29], ['1900-03-01', 1900, 3, 1], ['0004-02-29', 4, 2, 29],
+		['1582-10-10', 1582, 10, 10], ['2026-12-31', 2026, 12, 31], ['9999-12-31', 9999, 12, 31], ['0000-01-01', 0, 1, 1],
+	])('reads %j as a date', (text, year, month, day) => {
+		expect(parseCellDate(text)).toEqual({ year, month, day });
+	});
+	it.each(['1900-02-29', '2100-02-29', '2026-13-01', '2026-13-31', '2026-99-01', '0100-02-29', '2023-04-31', '2026-06-31', '2026-02-29', '2026-09-31', '2026-11-31'])('%j is not a date', text => {
+		expect(parseCellDate(text)).toBeNull();
+	});
+
+	it('judges a date by the calendar alone: it never asks the machine\'s clock or zone', () => {
+		const real = globalThis.Date;
+		globalThis.Date = new Proxy(real, { construct() { throw new Error('a date was judged with the machine\'s Date'); }, apply() { throw new Error('a date was judged with the machine\'s Date'); } });
+		try {
+			expect(parseCellDate('2011-12-30')).toEqual({ year: 2011, month: 12, day: 30 });
+			expect(parseCellDate('2026-02-29')).toBeNull();
+		} finally { globalThis.Date = real; }
+	});
 	it('orders dates by the calendar', () => {
 		const key = (t: string) => dateKey(parseCellDate(t)!);
 		expect(key('2026-8-5')).toBeLessThan(key('2026-08-18'));
