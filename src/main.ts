@@ -17,6 +17,7 @@ import { setNativeEditorEnabled } from './nativeCellEditor';
 import { watchNoteScroll } from './noteScroll';
 import { applyCellPadding } from './cellPadding';
 import { setListStartAnyNumber } from './cellList';
+import { noteEditorOf } from './noteEditor';
 import { addCellHighlightItems, clearCellPickOutside } from './renderEditorMenu';
 import { createRichSearchProvider } from './richSearchProvider';
 import type { RichSearchHostApi, RichSearchProvider } from './richSearchApi';
@@ -128,7 +129,9 @@ export default class BetterTablePlugin extends Plugin {
 			},
 		});
 		this.registerDomEvent(activeDocument, 'contextmenu', clearCellPickOutside, true);
-		this.registerEvent(this.app.workspace.on('editor-menu', (menu, editor) => {
+		this.registerEvent(this.app.workspace.on('editor-menu', (menu, given, info) => {
+			// In Live Preview the event is given the editor of the table cell that was clicked; the note's is `info.editor`.
+			const editor = noteEditorOf(given, info);
 			addCellHighlightItems(menu);
 			menu.addItem(item => item
 				.setTitle(t('insertRichTableBlock'))
