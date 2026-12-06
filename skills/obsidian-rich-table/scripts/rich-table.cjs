@@ -7383,6 +7383,15 @@ function genId(prefix, existing) {
   return id;
 }
 
+// src/cellValue.ts
+var BLANK = /^[ \t\r\n]+|[ \t\r\n]+$/g;
+var NUMBER = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))$/;
+var trimBlank = (s) => s.replace(BLANK, "");
+function numberValue(value) {
+  const text = trimBlank(value);
+  return NUMBER.test(text) ? Number(text) : null;
+}
+
 // src/formula.ts
 var FUNC_NAMES = /* @__PURE__ */ new Set(["SUM", "AVG", "MIN", "MAX", "COUNT"]);
 var REF_RANGE_RE = /^(r_[0-9a-z]+\.c_[0-9a-z]+)(?::(r_[0-9a-z]+\.c_[0-9a-z]+))?/;
@@ -7565,8 +7574,8 @@ function resolveCellOutcome(model, rowId, colId, visiting, memo) {
     memo.set(key, outcome2);
     return outcome2;
   }
-  const n = Number(raw);
-  const outcome = Number.isNaN(n) ? { kind: "text" } : { kind: "number", value: n };
+  const n = numberValue(raw);
+  const outcome = n === null ? { kind: "text" } : { kind: "number", value: n };
   memo.set(key, outcome);
   return outcome;
 }
@@ -9203,16 +9212,16 @@ function parseSource(source) {
 }
 var DELIMITER = /^---[ \t]*$/;
 var OPENER = /^[ \t]*---[ \t]*$/;
-var BLANK = /^[ \t]*$/;
+var BLANK2 = /^[ \t]*$/;
 function normalize(source) {
   const lines = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
-  const indents = lines.filter((l) => !BLANK.test(l)).map((l) => /^[ \t]*/.exec(l)[0].length);
+  const indents = lines.filter((l) => !BLANK2.test(l)).map((l) => /^[ \t]*/.exec(l)[0].length);
   const shared = indents.length === 0 ? 0 : Math.min(...indents);
-  return (shared === 0 ? lines : lines.map((l) => BLANK.test(l) ? "" : l.slice(shared))).join("\n");
+  return (shared === 0 ? lines : lines.map((l) => BLANK2.test(l) ? "" : l.slice(shared))).join("\n");
 }
 function blockYaml(source) {
   const lines = normalize(source).split("\n");
-  const open = lines.findIndex((l) => !BLANK.test(l));
+  const open = lines.findIndex((l) => !BLANK2.test(l));
   if (open === -1 || !OPENER.test(lines[open] ?? "")) return lines.join("\n");
   const close = lines.findIndex((l, i) => i > open && DELIMITER.test(l));
   return lines.slice(open + 1, close === -1 ? void 0 : close).join("\n");
@@ -9225,7 +9234,7 @@ function isRecord(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 function readBlock(source) {
-  if (normalize(source).split("\n").every((l) => BLANK.test(l))) return { kind: "empty" };
+  if (normalize(source).split("\n").every((l) => BLANK2.test(l))) return { kind: "empty" };
   let yaml;
   try {
     yaml = extractFrontmatter(source);

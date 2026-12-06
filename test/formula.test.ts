@@ -439,10 +439,25 @@ columns:
   - { id: c_b, name: B }
 rows:
   - id: r_1
-    cells: { c_a: "1e22" }
+    cells: { c_a: "10000000000000000000000" }
     formulas: { c_b: "=r_1.c_a*1" }
 ---
 `);
 		expect(evaluateFormula(m, 'r_1', 'c_b')).toBe('#NUM!');
+	});
+});
+
+describe('which text in a cell is a number to a formula', () => {
+	const result = (text: string) => {
+		const m = parseTable(`---\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\n  - { id: c_b, name: B }\nrows:\n  - id: r_a\n    cells: { c_a: ${JSON.stringify(text)} }\n    formulas: { c_b: "=r_a.c_a*1" }\n---\n`);
+		return evaluateFormula(m, 'r_a', 'c_b');
+	};
+
+	it.each([['5', '5'], [' 7 ', '7'], ['+3', '3'], ['-2.5', '-2.5'], ['.5', '0.5'], ['5.', '5'], ['007', '7']])('%j is a number', (text, out) => {
+		expect(result(text)).toBe(out);
+	});
+
+	it.each(['1e3', '1E3', '0x10', '0b11', 'Infinity', '-Infinity', 'NaN', '1,000', '1_000', '1 2'])('%j is text, so arithmetic on it is #VALUE!', text => {
+		expect(result(text)).toBe('#VALUE!');
 	});
 });

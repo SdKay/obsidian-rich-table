@@ -28,6 +28,12 @@ const daysInMonth = (year: number, month: number): number => (month === 2 ? (isL
 /** A date as a number that orders like the calendar. */
 export const dateKey = (d: CellDate): number => d.year * 10000 + d.month * 100 + d.day;
 
+/** The value of a number as the format defines one (the sorting rule's syntax, which formulas share), or null for any other text. */
+export function numberValue(value: string): number | null {
+	const text = trimBlank(value);
+	return NUMBER.test(text) ? Number(text) : null;
+}
+
 export interface SortNumber { negative: boolean; whole: string; fraction: string }
 
 /** A number as sorting sees it: an optional sign, digits, an optional fraction; no exponent, hex or `Infinity`. */

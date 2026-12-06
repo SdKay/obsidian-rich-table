@@ -1,4 +1,5 @@
 import type { RowDefV2, TableModelV2 } from './model';
+import { numberValue } from './cellValue';
 
 export type FormulaFunc = 'SUM' | 'AVG' | 'MIN' | 'MAX' | 'COUNT';
 const FUNC_NAMES: ReadonlySet<string> = new Set(['SUM', 'AVG', 'MIN', 'MAX', 'COUNT']);
@@ -218,8 +219,8 @@ function resolveCellOutcome(
 		memo.set(key, outcome);
 		return outcome;
 	}
-	const n = Number(raw);
-	const outcome: CellOutcome = Number.isNaN(n) ? { kind: 'text' } : { kind: 'number', value: n };
+	const n = numberValue(raw);
+	const outcome: CellOutcome = n === null ? { kind: 'text' } : { kind: 'number', value: n };
 	memo.set(key, outcome);
 	return outcome;
 }
