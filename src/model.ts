@@ -7,6 +7,8 @@ export type AggType = 'sum' | 'avg' | 'min' | 'max' | 'count';
 
 /** Column definition for v2 (adds stable `id`). */
 export interface ColumnDefV2 {
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
 	id: string;
 	name: string;
 	hidden?: boolean;
@@ -29,6 +31,11 @@ export interface ColumnDefV2 {
  * Missing colId keys in `cells` are treated as empty string "".
  */
 export interface RowDefV2 {
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
+	/** Cells and formulas under a column id the table does not have, kept as read so a write does not lose them. */
+	strayCells?: Record<string, string>;
+	strayFormulas?: Record<string, string>;
 	id: string;
 	hidden?: boolean;
 	height?: number;
@@ -43,6 +50,8 @@ export interface RowDefV2 {
 
 /** Merge range for v2, referenced by row/col IDs. */
 export interface MergeRangeV2 {
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
 	anchor: string; // "rowId.colId"  — top-left origin
 	end:    string; // "rowId.colId"  — bottom-right extent
 }
@@ -57,6 +66,8 @@ export interface MergeRangeV2 {
  *   "r_abc.c_def:r_xyz.c_ghi"     rectangle
  */
 export interface StyleRuleV2 {
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
 	target: string;
 	bg?: string;
 	color?: string;
@@ -87,6 +98,8 @@ export interface StyleRuleV2 {
  * than standing up view *switching* itself.
  */
 export interface ViewDefV2 {
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
 	id: string;
 	/** Absent = derive the display name from the current column header (see
 	 *  viewDisplayName, renderViews.ts) — e.g. a kanban view stays labeled
@@ -110,6 +123,8 @@ export interface ViewDefV2 {
 
 /** Full table model for v2. */
 export interface TableModelV2 {
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
 	version: 2;
 	title?: string;
 	columns: ColumnDefV2[];
@@ -237,6 +252,8 @@ export interface SheetDefV2 extends TableModelV2 {
  */
 export interface WorkbookV3 {
 	version: 3;
+	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
+	extra?: Record<string, unknown>;
 	title?: string;
 	/** Absent or unmatched = falls back to `sheets[0]` — unlike
 	 *  `TableModelV2.activeViewId`, a workbook always has SOME active sheet;
