@@ -240,8 +240,9 @@ function parseColumns(raw: unknown): ColumnDefV2[] {
 	return raw.map(item => {
 		if (typeof item !== 'object' || item === null) return null;
 		const c = item as Record<string, unknown>;
-		if (typeof c.id !== 'string' || typeof c.name !== 'string') return null;
-		const col: ColumnDefV2 = { id: c.id, name: c.name };
+		const name = typeof c.name === 'number' || typeof c.name === 'boolean' ? String(c.name) : c.name;
+		if (typeof c.id !== 'string' || typeof name !== 'string') return null;
+		const col: ColumnDefV2 = { id: c.id, name };
 		if (c.hidden === true)                                   col.hidden = true;
 		if (typeof c.type  === 'string')                         col.type   = c.type;
 		if (typeof c.width === 'number')                         col.width  = c.width;
