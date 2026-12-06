@@ -21,6 +21,6 @@ How `styles[].target` selects cells and how rules cascade.
 3. Rectangle range (`r_aaa.c_aaa:r_bbb.c_bbb`)
 4. Single cell (`r_xxx.c_yyy`, `header.c_xxx`)
 
-Per-attribute merge — a cell rule only overrides the properties it explicitly sets.
+Per-attribute merge — a cell rule only overrides the properties it explicitly sets. `bold: false` and `italic: false` count as set: a single-cell rule with `bold: false` turns off the bold that a whole-column rule gave it.
 
 `align` has one extra fallback below all of these: if no matching `styles[]` rule sets `align` for a cell, it falls back to that cell's own column's `align` field (`columns[].align`) instead of being left unset — set `columns[].align` for a column-wide default, and only add an `align` style rule to override it for specific cells.

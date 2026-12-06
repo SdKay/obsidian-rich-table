@@ -205,8 +205,8 @@ export function resolveStylesV2(
 	for (const { rule } of matching) {
 		if (rule.bg)     result.bg     = rule.bg;
 		if (rule.color)  result.color  = rule.color;
-		if (rule.bold)   result.bold   = rule.bold;
-		if (rule.italic) result.italic = rule.italic;
+		if (rule.bold !== undefined)   result.bold   = rule.bold;
+		if (rule.italic !== undefined) result.italic = rule.italic;
 		if (rule.size)   result.size   = rule.size;
 		if (rule.align)  result.align  = rule.align;
 	}
@@ -240,8 +240,8 @@ export function resolveHeaderStylesV2(
 	for (const { rule } of matching) {
 		if (rule.bg)     result.bg     = rule.bg;
 		if (rule.color)  result.color  = rule.color;
-		if (rule.bold)   result.bold   = rule.bold;
-		if (rule.italic) result.italic = rule.italic;
+		if (rule.bold !== undefined)   result.bold   = rule.bold;
+		if (rule.italic !== undefined) result.italic = rule.italic;
 		if (rule.size)   result.size   = rule.size;
 		if (rule.align)  result.align  = rule.align;
 	}

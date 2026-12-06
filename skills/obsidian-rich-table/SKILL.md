@@ -158,8 +158,8 @@ Each entry has a `target` and one or more style properties:
 | `bg`     | string  | Background color (CSS color string) |
 | `color`  | string  | Text color (CSS color string) |
 | `size`   | number  | Font size in px |
-| `bold`   | boolean | Bold text |
-| `italic` | boolean | Italic text |
+| `bold`   | boolean | `true` makes the text bold; `false` switches off bold that a wider rule turned on (leave it out for no opinion) |
+| `italic` | boolean | Same as `bold`, for italic |
 | `align`  | `left` \| `center` \| `right` | Text alignment for this target — overrides the column's own `align` field (see `columns` above) for just these cells |
 
 ```yaml

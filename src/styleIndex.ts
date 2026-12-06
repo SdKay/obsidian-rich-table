@@ -103,8 +103,8 @@ export function compileStyles(model: TableModelV2): (rowIdx: number, colIdx: num
 			const s = r.rule;
 			if (s.bg) out.bg = s.bg;
 			if (s.color) out.color = s.color;
-			if (s.bold) out.bold = s.bold;
-			if (s.italic) out.italic = s.italic;
+			if (s.bold !== undefined) out.bold = s.bold;
+			if (s.italic !== undefined) out.italic = s.italic;
 			if (s.size) out.size = s.size;
 			if (s.align) out.align = s.align;
 		}

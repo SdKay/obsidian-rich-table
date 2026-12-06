@@ -9003,14 +9003,14 @@ function applyStylePropsV2(model, target, bg, color, size, bold, italic) {
   else delete rule.color;
   if (size !== null) rule.size = size;
   else delete rule.size;
-  if (bold) rule.bold = true;
+  if (bold !== null) rule.bold = bold;
   else delete rule.bold;
-  if (italic) rule.italic = true;
+  if (italic !== null) rule.italic = italic;
   else delete rule.italic;
   pruneStyleRuleIfEmptyV2(model, rule);
 }
 function pruneStyleRuleIfEmptyV2(model, rule) {
-  if (!rule.bg && !rule.color && !rule.bold && !rule.italic && !rule.size && !rule.align)
+  if (!rule.bg && !rule.color && rule.bold === void 0 && rule.italic === void 0 && !rule.size && !rule.align)
     model.styles = model.styles.filter((s) => s !== rule);
 }
 function styleRulesOverlapV2(targetA, targetB, model) {
@@ -9288,8 +9288,8 @@ function parseStyles(raw) {
     const rule = { target: s.target };
     if (typeof s.bg === "string") rule.bg = s.bg;
     if (typeof s.color === "string") rule.color = s.color;
-    if (s.bold === true) rule.bold = true;
-    if (s.italic === true) rule.italic = true;
+    if (typeof s.bold === "boolean") rule.bold = s.bold;
+    if (typeof s.italic === "boolean") rule.italic = s.italic;
     if (typeof s.size === "number") rule.size = s.size;
     if (s.align === "left" || s.align === "center" || s.align === "right") rule.align = s.align;
     return rule;
@@ -9343,12 +9343,15 @@ function parseViews(raw) {
 }
 
 // src/blockSplice.ts
+function bodyLinesOf(body) {
+  return body.trimEnd() === "" ? [] : body.trimEnd().split("\n");
+}
 function spliceBlock(content, lineStart, lineEnd, body) {
   const lines = content.split("\n");
   const fence = lines[lineStart] ?? "";
   const indent = /^[ \t]*/.exec(fence)[0];
   const eol = fence.endsWith("\r") ? "\r" : "";
-  const bodyLines = body.trimEnd() === "" ? [] : body.trimEnd().split("\n").map((l) => (l === "" ? l : indent + l) + eol);
+  const bodyLines = bodyLinesOf(body).map((l) => (l === "" ? l : indent + l) + eol);
   return [...lines.slice(0, lineStart + 1), ...bodyLines, ...lines.slice(lineEnd)].join("\n");
 }
 
@@ -9411,8 +9414,8 @@ function serializeModelFields(m) {
       const e = { target: s.target };
       if (s.bg) e.bg = s.bg;
       if (s.color) e.color = s.color;
-      if (s.bold) e.bold = true;
-      if (s.italic) e.italic = true;
+      if (s.bold !== void 0) e.bold = s.bold;
+      if (s.italic !== void 0) e.italic = s.italic;
       if (s.size) e.size = s.size;
       if (s.align) e.align = s.align;
       return e;

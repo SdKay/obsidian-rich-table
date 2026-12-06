@@ -105,8 +105,8 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 			const e: Record<string, unknown> = { target: s.target };
 			if (s.bg)     e.bg     = s.bg;
 			if (s.color)  e.color  = s.color;
-			if (s.bold)   e.bold   = true;
-			if (s.italic) e.italic = true;
+			if (s.bold !== undefined)   e.bold   = s.bold;
+			if (s.italic !== undefined) e.italic = s.italic;
 			if (s.size)   e.size   = s.size;
 			if (s.align)  e.align  = s.align;
 			return e;

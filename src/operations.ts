@@ -1823,8 +1823,8 @@ function applyStylePropsV2(
 	if (bg !== null) rule.bg = bg; else delete rule.bg;
 	if (color !== null) rule.color = color; else delete rule.color;
 	if (size !== null) rule.size = size; else delete rule.size;
-	if (bold) rule.bold = true; else delete rule.bold;
-	if (italic) rule.italic = true; else delete rule.italic;
+	if (bold !== null) rule.bold = bold; else delete rule.bold;
+	if (italic !== null) rule.italic = italic; else delete rule.italic;
 	pruneStyleRuleIfEmptyV2(model, rule);
 }
 
@@ -1840,7 +1840,7 @@ function applyStylePropsV2(
  * never touched it.
  */
 function pruneStyleRuleIfEmptyV2(model: TableModelV2, rule: StyleRuleV2): void {
-	if (!rule.bg && !rule.color && !rule.bold && !rule.italic && !rule.size && !rule.align)
+	if (!rule.bg && !rule.color && rule.bold === undefined && rule.italic === undefined && !rule.size && !rule.align)
 		model.styles = model.styles.filter(s => s !== rule);
 }
 

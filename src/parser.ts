@@ -301,8 +301,8 @@ function parseStyles(raw: unknown): StyleRuleV2[] {
 		const rule: StyleRuleV2 = { target: s.target };
 		if (typeof s.bg    === 'string')  rule.bg    = s.bg;
 		if (typeof s.color === 'string')  rule.color = s.color;
-		if (s.bold   === true)            rule.bold   = true;
-		if (s.italic === true)            rule.italic = true;
+		if (typeof s.bold   === 'boolean') rule.bold   = s.bold;
+		if (typeof s.italic === 'boolean') rule.italic = s.italic;
 		if (typeof s.size  === 'number')  rule.size  = s.size;
 		if (s.align === 'left' || s.align === 'center' || s.align === 'right') rule.align = s.align;
 		return rule;
