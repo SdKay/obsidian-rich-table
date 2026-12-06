@@ -159,3 +159,85 @@ describe('what a sheet reads is not kept as an unknown key, or it could never be
 		expect(serializeTable(m)).not.toContain('title');
 	});
 });
+
+describe('a key inside a small object is kept, and survives the edits that change that object', () => {
+	const SRC = `---
+version: 2
+columns:
+  - { id: c_a, name: A }
+  - { id: c_b, name: B }
+rows:
+  - { id: r_a, cells: { c_a: one, c_b: two } }
+sort: { colId: c_a, dir: asc, x_sort: 1 }
+views:
+  - { id: v_k, type: kanban, kanban: { groupByColId: c_a, x_kanban: 2 } }
+  - { id: v_c, type: calendar, calendar: { dateColId: c_a, x_calendar: 3 } }
+---
+`;
+	const TASKS = '---\nversion: 2\ncolumns:\n  - { id: c_a, name: A, field: body }\ntasks: { query: not done, groups: true, x_tasks: 4 }\n---\n';
+	const XLSX = '---\nversion: 2\nxlsxSource: { path: a.xlsx, sheet: S, x_xlsx: 5 }\n---\n';
+
+	it('is written back for sort, tasks, xlsxSource, kanban and calendar', () => {
+		const out = body(serializeTable(parseTable(SRC)));
+		expect(out.sort.x_sort).toBe(1);
+		expect(out.views[0].kanban.x_kanban).toBe(2);
+		expect(out.views[1].calendar.x_calendar).toBe(3);
+		expect(body(serializeTable(parseTable(TASKS))).tasks.x_tasks).toBe(4);
+		expect(body(serializeTable(parseTable(XLSX))).xlsxSource.x_xlsx).toBe(5);
+	});
+
+	it('stays when the sort is changed to another column or direction', () => {
+		const m = parseTable(SRC);
+		applyStructuralOpV2(m, { type: 'set-sort', sort: { colId: 'c_b', dir: 'desc' } });
+		const out = body(serializeTable(m));
+		expect(out.sort).toMatchObject({ colId: 'c_b', dir: 'desc', x_sort: 1 });
+	});
+
+	it('goes with the sort when the sort is cleared', () => {
+		const m = parseTable(SRC);
+		applyStructuralOpV2(m, { type: 'set-sort', sort: null });
+		expect(serializeTable(m)).not.toContain('x_sort');
+	});
+
+	it('stays when the column a kanban or calendar view groups by is changed', () => {
+		const m = parseTable(SRC);
+		applyStructuralOpV2(m, { type: 'set-view-group', viewId: 'v_k', groupByColId: 'c_b' } as never);
+		applyStructuralOpV2(m, { type: 'set-view-date-col', viewId: 'v_c', dateColId: 'c_b' } as never);
+		const out = body(serializeTable(m));
+		expect(out.views[0].kanban).toMatchObject({ groupByColId: 'c_b', x_kanban: 2 });
+		expect(out.views[1].calendar).toMatchObject({ dateColId: 'c_b', x_calendar: 3 });
+	});
+
+	it('stays when the tasks query is rewritten', () => {
+		const m = parseTable(TASKS);
+		applyStructuralOpV2(m, { type: 'set-tasks-query', query: 'done' } as never);
+		expect(body(serializeTable(m)).tasks).toMatchObject({ query: 'done', x_tasks: 4 });
+	});
+
+	it('is never written twice, and the object does not grow a key it had no use for', () => {
+		const text = serializeTable(parseTable(SRC));
+		expect(text.match(/x_sort/g)).toHaveLength(1);
+		expect(Object.keys(body(serializeTable(parseTable('---\nversion: 2\ncolumns: []\nrows: []\nsort: { colId: c_a, dir: asc }\n---\n'))).sort ?? {})).toEqual(['colId', 'dir']);
+	});
+});
+
+describe('a key inside sort when the sort is changed', () => {
+	const SORTED = '---\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\nrows: []\nsort: { colId: c_a, dir: asc, x_old: 1 }\n---\n';
+
+	it('keeps the old one when the operation gives none', () => {
+		const m = parseTable(SORTED);
+		applyStructuralOpV2(m, { type: 'set-sort', sort: { colId: 'c_a', dir: 'desc' } });
+		expect(body(serializeTable(m)).sort).toEqual({ colId: 'c_a', dir: 'desc', x_old: 1 });
+	});
+
+	it('adds nothing when there was none', () => {
+		const m = parseTable('---\nversion: 2\ncolumns:\n  - { id: c_a, name: A }\nrows: []\n---\n');
+		applyStructuralOpV2(m, { type: 'set-sort', sort: { colId: 'c_a', dir: 'asc' } });
+		expect(body(serializeTable(m)).sort).toEqual({ colId: 'c_a', dir: 'asc' });
+	});
+
+	it('a tasks table keeps the unknown keys of its sort when it is written back', () => {
+		const src = '---\nversion: 2\ncolumns:\n  - { id: c_a, name: A, field: body }\ntasks: { query: not done }\nsort: { colId: c_a, dir: asc, x_old: 1 }\n---\n';
+		expect(body(serializeTable(parseTable(src))).sort.x_old).toBe(1);
+	});
+});
