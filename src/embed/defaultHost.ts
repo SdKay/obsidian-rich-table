@@ -1,5 +1,6 @@
 import type { Host, HostMenu, MenuItemSpec, Scope } from '../host';
 import { renderBasicMarkdown } from './basicMarkdown';
+import { ICONS } from './icons';
 
 /**
  * A `Host` for a page that is not an app: the browser's DOM and nothing else. A host overrides what its platform does
@@ -10,7 +11,7 @@ export interface DefaultHostOptions {
 	/** Draws a cell's Markdown into `el`. Links must come out as `a.internal-link` and `a.external-link`, tasks as
 	 *  `input.task-list-item-checkbox`, the way the host contract (hostContract.ts) checks. */
 	renderMarkdown?: Host['renderMarkdown'];
-	/** Draws a Lucide icon by name into `el`; a name it does not know is left blank. By default the name is kept in `data-icon`. */
+	/** Draws a Lucide icon by name into `el`; a name it does not know is left blank. By default the icons the renderer uses are built in (icons.ts). */
 	icon?: Host['icon'];
 	/** Shows a short message; by default a line at the foot of the page for three seconds. */
 	notify?: Host['notify'];
@@ -67,6 +68,24 @@ function createMenu(doc: Document): HostMenu {
 	return menu;
 }
 
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** Puts the Lucide icon `name` into `el` as an svg; one the set does not have leaves `el` empty. Size comes from the page's CSS. */
+function drawIcon(doc: Document, el: HTMLElement, name: string): void {
+	el.replaceChildren();
+	const shapes = Object.prototype.hasOwnProperty.call(ICONS, name) ? ICONS[name] : undefined;
+	if (!shapes) return;
+	el.dataset.icon = name;
+	const svg = doc.createElementNS(SVG, 'svg');
+	for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', class: 'svg-icon lucide' })) svg.setAttribute(key, value);
+	for (const [tag, attrs] of shapes) {
+		const shape = doc.createElementNS(SVG, tag);
+		for (const [key, value] of Object.entries(attrs)) shape.setAttribute(key, value);
+		svg.appendChild(shape);
+	}
+	el.appendChild(svg);
+}
+
 /** A host that only needs the page. */
 export function createDefaultHost(options: DefaultHostOptions = {}): Host {
 	const doc = options.document ?? document;
@@ -80,7 +99,7 @@ export function createDefaultHost(options: DefaultHostOptions = {}): Host {
 			doc.defaultView?.setTimeout(() => note.remove(), 3000);
 		}),
 		renderMarkdown: options.renderMarkdown ?? ((markdown, el) => { renderBasicMarkdown(markdown, el); return Promise.resolve(); }),
-		icon: options.icon ?? ((el, name) => { el.dataset.icon = name; el.textContent = ''; }),
+		icon: options.icon ?? ((el, name) => drawIcon(doc, el, name)),
 	};
 }
 

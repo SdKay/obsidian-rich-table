@@ -545,6 +545,47 @@ test.describe('the Markdown a page without an engine of its own draws in a cell'
 	});
 });
 
+test.describe('the icons a page draws when its host brings none', () => {
+	const drawIcon = (page: Page, name: string) => page.evaluate(n => {
+		const RT = (window as unknown as { RT: { createDefaultHost(): { icon(el: HTMLElement, n: string): void } } }).RT;
+		const el = document.createElement('span');
+		document.body.appendChild(el);
+		RT.createDefaultHost().icon(el, n);
+		const svg = el.querySelector('svg');
+		return { html: el.innerHTML, svg: !!svg, sized: svg?.hasAttribute('width') || svg?.hasAttribute('height'), box: svg?.getAttribute('viewBox') ?? null, stroke: svg?.getAttribute('stroke') ?? null, shapes: svg?.children.length ?? 0 };
+	}, name);
+	test('a known name is an svg that takes its colour and its size from the page', async ({ page }) => {
+		await bare(page);
+		const plus = await drawIcon(page, 'plus');
+		expect(plus).toMatchObject({ svg: true, box: '0 0 24 24', stroke: 'currentColor', shapes: 2, sized: false });
+	});
+	test('a name it does not know is left blank, and drawing again replaces what was there', async ({ page }) => {
+		await bare(page);
+		expect(await drawIcon(page, 'no-such-icon-name')).toMatchObject({ svg: false, html: '' });
+		const twice = await page.evaluate(() => {
+			const RT = (window as unknown as { RT: { createDefaultHost(): { icon(el: HTMLElement, n: string): void } } }).RT;
+			const el = document.createElement('span');
+			const host = RT.createDefaultHost();
+			host.icon(el, 'plus'); host.icon(el, 'minus'); host.icon(el, 'nope');
+			return el.innerHTML;
+		});
+		expect(twice).toBe('');
+	});
+	test('a name that only an object inherits is not an icon', async ({ page }) => {
+		await bare(page);
+		for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+			expect(await drawIcon(page, name), name).toMatchObject({ svg: false, html: '' });
+		}
+	});
+	test('the banner icons a block that cannot be drawn shows are drawn', async ({ page }) => {
+		await bare(page);
+		await leave(page, ['---\nversion: 99\ncolumns: []\n---\n']);
+		await mountAll(page);
+		await expect(page.locator('.bt-version-banner-icon svg')).toHaveCount(1);
+		await expect(page.locator('.bt-version-banner-icon svg')).toHaveCSS('width', '16px');
+	});
+});
+
 test('ending a mounted block removes what it put on the document', async ({ page }) => {
 	await bare(page);
 	await leave(page, [TABLE]);
