@@ -47,6 +47,48 @@ export function placeholderHtml(source: string, index?: number): string {
 	return `<div class="${EMBED_CLASS}" ${EMBED_SOURCE_ATTR}="${escapeAttr(encodeSource(source))}"${at}></div>`;
 }
 
+/**
+ * What `richTableFence` needs of a markdown-it engine, as shapes: the package takes no dependency on markdown-it, and the
+ * engine a host hands over is the one it already has.
+ */
+interface FenceToken { info: string; content: string }
+/**
+ * A markdown-it engine, as far as the rule needs one. The token, options and renderer types are the engine's own (a
+ * parameter of a function is checked the other way round, so naming them here would refuse the engine's real types).
+ */
+interface MarkdownItLike<Token extends FenceToken, Options, Renderer> {
+	renderer: {
+		rules: { fence?: (tokens: Token[], idx: number, options: Options, env: unknown, self: Renderer) => string };
+		renderToken(tokens: Token[], idx: number, options: Options): string;
+	};
+	core: { ruler: { push(name: string, fn: () => boolean): void } };
+}
+
+export interface FenceOptions {
+	/** Wraps the placeholder in whatever the host's pipeline needs around it (Joplin's rich-text editor needs the block kept beside it). */
+	wrap?: (placeholder: string, source: string, index: number) => string;
+}
+
+/**
+ * The markdown-it rule for hosts whose Markdown pipeline is markdown-it (VS Code's preview, Joplin's viewer): a
+ * ` ```rich-table ` fence becomes a placeholder, numbered in the order the document has them, and every other fence is
+ * drawn by the rule the engine had. Markdown-it reads the fence, so a code fence inside the block, a `~~~` fence and a
+ * fence in a list are handled as the engine handles them.
+ */
+export function richTableFence<Token extends FenceToken, Options, Renderer>(md: MarkdownItLike<Token, Options, Renderer>, options: FenceOptions = {}): void {
+	const before = md.renderer.rules.fence;
+	let index = 0;
+	// Numbering is per document: the engine renders the next one with the same rule.
+	md.core.ruler.push('rich-table-reset', () => { index = 0; return true; });
+	md.renderer.rules.fence = (tokens, i, opts, env, self) => {
+		const token = tokens[i];
+		if (!token || token.info.trim().split(/\s+/)[0] !== 'rich-table') return before ? before(tokens, i, opts, env, self) : md.renderer.renderToken(tokens, i, opts);
+		const at = index++;
+		const placeholder = placeholderHtml(token.content, at);
+		return options.wrap ? options.wrap(placeholder, token.content, at) : placeholder;
+	};
+}
+
 export interface FoundEmbed {
 	element: HTMLElement;
 	source: string;

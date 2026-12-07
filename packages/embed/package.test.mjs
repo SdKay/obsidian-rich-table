@@ -14,6 +14,8 @@ const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: 'utf8',
 
 const BLOCK = '---\nversion: 3\nactive_sheet: s_1\nsheets:\n  - id: s_1\n    name: One\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: "2026-07-17" } }\n  - id: s_2\n    name: Two\n    columns:\n      - { id: c_a, name: A }\n    rows:\n      - { id: r_a, cells: { c_a: other } }\n---\n';
 
+const BLOCK_YAML = '---\nversion: 2\ncolumns:\n  - { id: c_a, name: 名称 }\nrows: []\n---\n';
+
 const project = mkdtempSync(join(tmpdir(), 'rich-table-embed-'));
 process.on('exit', () => rmSync(project, { recursive: true, force: true }));
 const pkg = () => join(project, 'node_modules/@rich-table/embed');
@@ -78,4 +80,77 @@ test('a build step that is an ES module can import the asset paths', () => {
 test('the module build can be imported where there is no DOM, so a host that bundles for the server does not fail on load', () => {
 	writeFileSync(join(project, 'import-only.mjs'), `await import('@rich-table/embed'); console.log('ok');`);
 	assert.equal(run(process.execPath, ['import-only.mjs'], project).trim(), 'ok');
+});
+
+// The markdown-it rule every Markdown-pipeline host (VS Code's preview, Joplin's viewer) installs, run against the real
+// markdown-it in the installed project: a ```rich-table fence becomes a placeholder, every other fence is left alone.
+test('richTableFence makes placeholders from a markdown-it engine and leaves every other fence to its own rule', () => {
+	// Installed with the package: `--no-save` alone would prune what the project does not declare.
+	const tarball = join(project, readdirSync(project).find(f => f.endsWith('.tgz')));
+	run('npm', ['install', '--no-save', '--no-audit', '--no-fund', '--ignore-scripts', tarball, 'markdown-it@14'], project);
+	writeFileSync(join(project, 'fence.mjs'), `
+		import MarkdownIt from 'markdown-it';
+		import { richTableFence, decodeSource } from '@rich-table/embed/placeholder';
+		const BLOCK = '---\\nversion: 2\\ncolumns:\\n  - { id: c_a, name: 名称 }\\nrows: []\\n---\\n';
+		const fenced = (body, mark = '\`\`\`') => mark + 'rich-table\\n' + body + mark + '\\n';
+		const sources = html => [...html.matchAll(/data-rich-table-source="([^"]+)"/g)].map(m => decodeSource(m[1]));
+		const indices = html => [...html.matchAll(/data-rich-table-index="(\\d+)"/g)].map(m => Number(m[1]));
+		const engine = (setup) => { const md = new MarkdownIt(); (setup ?? richTableFence)(md); return md; };
+		const out = {};
+
+		let md = engine();
+		let html = md.render('before\\n\\n' + fenced(BLOCK) + '\\ntext\\n\\n' + fenced(BLOCK + 'extra: 1\\n'));
+		out.sources = sources(html); out.indices = indices(html); out.noPre = !html.includes('<pre>');
+		md.render(fenced(BLOCK) + fenced(BLOCK));
+		out.restart = indices(md.render(fenced(BLOCK)));
+
+		const text = '\`\`\`js\\nlet a = 1 < 2;\\n\`\`\`\\n\\n~~~\\nplain\\n~~~\\n\\n\`\`\`rich-tables\\nnot ours\\n\`\`\`\\n';
+		out.others = engine().render(text) === new MarkdownIt().render(text) && !engine().render(text).includes('data-rich-table-source');
+
+		out.tilde = sources(engine().render(fenced(BLOCK, '~~~')));
+		out.inList = sources(engine().render('- item\\n\\n  ' + fenced(BLOCK).split('\\n').join('\\n  ')));
+		out.attrs = sources(engine().render('\`\`\`rich-table {a=1}\\n' + BLOCK + '\`\`\`\\n'));
+		const inner = BLOCK + '# note\\n\`\`\`js\\nx\\n\`\`\`\\n';
+		out.nested = sources(engine().render(fenced(inner, '\`\`\`\`')));
+
+		const calls = [];
+		const wrapped = engine(m => richTableFence(m, { wrap: (placeholder, source, index) => { calls.push([source, index]); return '<section>' + placeholder + '</section>'; } }));
+		const wrappedHtml = wrapped.render(fenced(BLOCK) + fenced('x: 1\\n'));
+		out.wrapped = { sections: (wrappedHtml.match(/<section>/g) ?? []).length, calls };
+
+		const bare = new MarkdownIt(); delete bare.renderer.rules.fence; richTableFence(bare);
+		out.noFallback = { rendered: bare.render('\`\`\`js\\nx\\n\`\`\`\\n').length > 0, notOurs: !bare.render('\`\`\`js\\nx\\n\`\`\`\\n').includes('data-rich-table-source'), ours: sources(bare.render(fenced(BLOCK))) };
+		console.log(JSON.stringify(out));
+	`);
+	const out = JSON.parse(run(process.execPath, ['fence.mjs'], project));
+	assert.deepEqual(out.sources, [BLOCK_YAML, BLOCK_YAML + 'extra: 1\n']);
+	assert.deepEqual(out.indices, [0, 1]);
+	assert.equal(out.noPre, true);
+	assert.deepEqual(out.restart, [0], 'each document numbers its blocks from 0');
+	assert.equal(out.others, true, 'another fence is drawn exactly as the engine draws it without us');
+	assert.deepEqual(out.tilde, [BLOCK_YAML]);
+	assert.deepEqual(out.inList, [BLOCK_YAML]);
+	assert.deepEqual(out.attrs, [BLOCK_YAML]);
+	assert.deepEqual(out.nested, [BLOCK_YAML + '# note\n```js\nx\n```\n'], 'a code fence inside the block does not end it');
+	assert.deepEqual(out.wrapped, { sections: 2, calls: [[BLOCK_YAML, 0], ['x: 1\n', 1]] });
+	assert.deepEqual(out.noFallback, { rendered: true, notOurs: true, ours: [BLOCK_YAML] }, 'an engine with no fence rule of its own still draws other fences without failing');
+});
+
+// A host passes the engine it has, typed as its own package types it. The rule's parameter has to accept that type as it
+// is: a stricter shape of its own would refuse the real one, and only a type check can say so.
+test('richTableFence accepts markdown-it as @types/markdown-it types it', () => {
+	const tarball = join(project, readdirSync(project).find(f => f.endsWith('.tgz')));
+	run('npm', ['install', '--no-save', '--no-audit', '--no-fund', '--ignore-scripts', tarball, 'markdown-it@14', '@types/markdown-it@14', 'typescript@5'], project);
+	writeFileSync(join(project, 'types.ts'), `
+		import MarkdownIt from 'markdown-it';
+		import { richTableFence } from '@rich-table/embed/placeholder';
+		const md = new MarkdownIt();
+		richTableFence(md);
+		richTableFence(md, { wrap: (placeholder, source, index) => placeholder + source.length + index });
+		export function extend(engine: MarkdownIt): MarkdownIt { richTableFence(engine); return engine; }
+		const loose: any = md;
+		richTableFence(loose);
+	`);
+	writeFileSync(join(project, 'tsconfig.json'), JSON.stringify({ compilerOptions: { module: 'NodeNext', moduleResolution: 'NodeNext', target: 'ES2022', strict: true, noEmit: true, skipLibCheck: false, types: [] }, files: ['types.ts'] }));
+	run(process.execPath, [join(project, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json'], project);
 });

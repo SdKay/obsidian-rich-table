@@ -3,8 +3,8 @@
  * call `mountEmbeds` in the page. What a host still brings is what only it can: the pipeline's hook, its Markdown engine,
  * and the values of the theme variables (themeVariables.ts).
  */
-export { EMBED_CLASS, EMBED_SOURCE_ATTR, EMBED_INDEX_ATTR, encodeSource, decodeSource, placeholderHtml, findEmbeds } from './placeholder';
-export type { FoundEmbed } from './placeholder';
+export { EMBED_CLASS, EMBED_SOURCE_ATTR, EMBED_INDEX_ATTR, encodeSource, decodeSource, placeholderHtml, findEmbeds, richTableFence } from './placeholder';
+export type { FoundEmbed, FenceOptions } from './placeholder';
 export { createDefaultHost, createScope } from './defaultHost';
 export type { DefaultHostOptions, EndableScope } from './defaultHost';
 export { installDomExtensions } from './domExtensions';
