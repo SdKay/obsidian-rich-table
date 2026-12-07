@@ -4,6 +4,7 @@ import type { SheetDefV2 } from './model';
 import type { WorkbookOpV2 } from './workbookOperations';
 import { createHandoff } from './renderStateHandoff';
 import { bindPanelDismiss } from './renderPanel';
+import { tabKeyTarget } from './tabKeys';
 
 /** Drag payload type for reordering the tab strip — one dataTransfer type per
  *  drag-reorderable surface in this codebase (rows/cols/aggregate rows/kanban
@@ -39,6 +40,12 @@ const RENAME_DELAY_MS = 220;
  */
 const renameHandoff = createHandoff<string>({ maxAgeMs: 5000 });
 
+/** Marks the tab that should have focus once the strip is on the page (a strip built detached cannot hold focus yet). */
+export const RESTORE_FOCUS_ATTR = 'data-bt-restore-focus';
+
+/** The sheet whose tab has focus when the keyboard switches sheets: the switch rebuilds the strip, and focus goes back to it. */
+const focusHandoff = createHandoff<string>({ maxAgeMs: 5000 });
+
 export interface RenderSheetTabBarOptions {
 	container: HTMLElement;
 	sheets: SheetDefV2[];
@@ -69,12 +76,21 @@ export interface RenderSheetTabBarOptions {
 
 export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
 	const { container, sheets, activeSheetId, cacheKey, host, scope, onOp, onSwitchSheet, onCreateSheet } = opts;
-	const bar = container.createDiv({ cls: 'bt-sheet-tabbar' });
+	const bar = container.createDiv({ cls: 'bt-sheet-tabbar', attr: { role: 'tablist' } });
 	const resumeRenameId = renameHandoff.take(cacheKey);
+	const resumeFocusId = focusHandoff.take(cacheKey);
+	const tabs: HTMLElement[] = [];
+	// A selection leaves focus on its tab: the strip is rebuilt by the switch, and focus would be lost with it. Not when the
+	// tab goes on to be renamed, which hands focus to the rename box (renameHandoff).
+	const select = (id: string, thenRename = false) => { if (!thenRename) focusHandoff.register(cacheKey, id); onSwitchSheet?.(id); };
 
 	sheets.forEach((sheet, idx) => {
 		const isActive = sheet.id === activeSheetId;
 		const tab = bar.createDiv({ cls: 'bt-sheet-tab' + (isActive ? ' bt-sheet-tab-active' : '') });
+		tabs.push(tab);
+		tab.setAttribute('role', 'tab');
+		tab.setAttribute('aria-selected', String(isActive));
+		if (onSwitchSheet) tab.tabIndex = isActive ? 0 : -1;
 		if (sheet.tabColor)     tab.setCssProps({ '--bt-sheet-tab-bg': sheet.tabColor });
 		if (sheet.tabTextColor) tab.setCssProps({ '--bt-sheet-tab-color': sheet.tabTextColor });
 		const label = tab.createSpan({ cls: 'bt-sheet-tab-label', text: sheet.name || sheetFallbackName(idx + 1) });
@@ -84,9 +100,10 @@ export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
 		// while locked without disabling activation too.
 		if (onSwitchSheet || onOp) {
 			if (onOp) bindTabDrag(tab, sheet.id, sheets, onOp);
+			if (onSwitchSheet) bindTabKeys(tab, idx, tabs, sheets, () => sheet.id === activeSheetId, select);
 			bindTabActivation(tab, {
 				isActive: () => sheet.id === activeSheetId,
-				onActivate: () => onSwitchSheet?.(sheet.id),
+				onActivate: thenRename => select(sheet.id, thenRename),
 				onEnterRename: onOp ? () => {
 					renameHandoff.register(cacheKey, sheet.id);
 					enterSheetRename(tab, label, sheet, onOp, cacheKey);
@@ -102,6 +119,8 @@ export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
 		}
 
 		if (onOp && resumeRenameId === sheet.id) enterSheetRename(tab, label, sheet, onOp, cacheKey);
+		// A strip built apart from the page cannot take focus; the one that commits it focuses the tab that carries this mark.
+		if (resumeFocusId === sheet.id && onSwitchSheet) { tab.setAttribute(RESTORE_FOCUS_ATTR, ''); tab.focus(); }
 	});
 
 	if (onCreateSheet) {
@@ -109,6 +128,31 @@ export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
 		host.icon(addBtn, 'plus');
 		addBtn.addEventListener('click', onCreateSheet);
 	}
+}
+
+/**
+ * Keyboard use of a tab: arrows, Home and End move to a tab and select it (the strip selects as it moves, as a tab strip
+ * that switches a view does), Enter and Space select the focused tab. Keys typed into the rename box are not the strip's.
+ */
+function bindTabKeys(
+	tab: HTMLElement, index: number, tabs: HTMLElement[], sheets: SheetDefV2[], isActive: () => boolean, select: (sheetId: string) => void,
+): void {
+	tab.addEventListener('keydown', (evt: KeyboardEvent) => {
+		if (tab.hasClass('bt-sheet-tab-renaming') || evt.ctrlKey || evt.metaKey || evt.altKey) return;
+		if (evt.key === 'Enter' || evt.key === ' ') {
+			evt.preventDefault();
+			if (!isActive()) select(sheets[index]?.id ?? '');
+			return;
+		}
+		const rtl = tab.ownerDocument.defaultView?.getComputedStyle(tab).direction === 'rtl';
+		const target = tabKeyTarget(evt.key, index, tabs.length, rtl);
+		if (target === null) return;
+		evt.preventDefault();
+		const next = sheets[target];
+		if (!next || target === index) return;
+		tabs[target]?.focus();
+		select(next.id);
+	});
 }
 
 /**
@@ -124,7 +168,7 @@ export function renderSheetTabBar(opts: RenderSheetTabBarOptions): void {
  */
 function bindTabActivation(tab: HTMLElement, opts: {
 	isActive: () => boolean;
-	onActivate: () => void;
+	onActivate: (thenRename: boolean) => void;
 	onEnterRename: () => void;
 	onOpenMenu: (evt: MouseEvent) => void;
 }): void {
@@ -140,7 +184,7 @@ function bindTabActivation(tab: HTMLElement, opts: {
 			// A single discrete event, no timing ambiguity — act as the
 			// "confirmed double-click" alias immediately.
 			if (opts.isActive()) opts.onOpenMenu(evt);
-			else { opts.onActivate(); opts.onEnterRename(); }
+			else { opts.onActivate(true); opts.onEnterRename(); }
 			return;
 		}
 		if (opts.isActive()) {
@@ -149,13 +193,13 @@ function bindTabActivation(tab: HTMLElement, opts: {
 			// Activation is idempotent (redundant dispatches to the same sheetId
 			// are harmless) and non-competing with the dblclick handler below —
 			// no need to delay/cancel this one.
-			opts.onActivate();
+			opts.onActivate(false);
 		}
 	});
 	tab.addEventListener('dblclick', (evt: MouseEvent) => {
 		if (isRenaming()) return;
 		if (opts.isActive()) opts.onOpenMenu(evt);
-		else { opts.onActivate(); opts.onEnterRename(); }
+		else { opts.onActivate(true); opts.onEnterRename(); }
 	});
 }
 

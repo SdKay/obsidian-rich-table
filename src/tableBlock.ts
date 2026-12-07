@@ -11,7 +11,7 @@ import { renderTable } from './renderer';
 import { obsidianHost, scopeOf } from './obsidianHost';
 import { applyStructuralOpV2, type StructuralOpV2 } from './operations';
 import { applyWorkbookOp, isWorkbookOp, type WorkbookOpV2 } from './workbookOperations';
-import { renderSheetTabBar } from './renderSheetTabs';
+import { renderSheetTabBar, RESTORE_FOCUS_ATTR } from './renderSheetTabs';
 import { applyThemeClass } from './renderThemeClass';
 import { genId } from './idGen';
 import { registerHoverState, takeHoverState } from './renderHoverHandoff';
@@ -548,6 +548,9 @@ export class TableBlock extends MarkdownRenderChild {
 				activeWindow.getSelection()?.addRange(range);
 			}
 		}
+
+		// The tab the keyboard was on when it switched sheets (renderSheetTabs.ts): the strip was built detached, so it asks here.
+		this.containerEl.querySelector<HTMLElement>(`[${RESTORE_FOCUS_ATTR}]`)?.focus();
 
 		const rootEl = this.containerEl.querySelector<HTMLElement>('.bt-render-root');
 		// If this rebuild was triggered by a write-back while the table's hover

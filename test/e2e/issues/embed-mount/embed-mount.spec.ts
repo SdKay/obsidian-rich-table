@@ -67,6 +67,63 @@ test('the tabs of a workbook switch the sheet, in both directions', async ({ pag
 	await expect(page.locator('.bt-sheet-tab-add')).toHaveCount(0);
 });
 
+test.describe('the tabs of a workbook can be used from the keyboard', () => {
+	const THREE = ['---', 'version: 3', 'active_sheet: s_1', 'sheets:',
+		'  - { id: s_1, name: One, columns: [{ id: c_a, name: A }], rows: [{ id: r_1, cells: { c_a: first } }] }',
+		'  - { id: s_2, name: Two, columns: [{ id: c_a, name: A }], rows: [{ id: r_1, cells: { c_a: second } }] }',
+		'  - { id: s_3, name: Three, columns: [{ id: c_a, name: A }], rows: [{ id: r_1, cells: { c_a: third } }] }', '---', ''].join('\n');
+	const open = async (page: Page) => { await bare(page); await leave(page, [THREE]); await mountAll(page); };
+	const cell = (page: Page) => page.locator('.rich-table-embed tbody td').first().innerText();
+
+	test('the strip and its tabs say what they are, and only the selected tab is a tab stop', async ({ page }) => {
+		await open(page);
+		await expect(page.locator('.bt-sheet-tabbar')).toHaveAttribute('role', 'tablist');
+		const tabs = page.locator('.bt-sheet-tab');
+		for (const [i, selected] of [true, false, false].entries()) {
+			await expect(tabs.nth(i)).toHaveAttribute('role', 'tab');
+			await expect(tabs.nth(i)).toHaveAttribute('aria-selected', String(selected));
+			await expect(tabs.nth(i)).toHaveAttribute('tabindex', selected ? '0' : '-1');
+		}
+	});
+	test('arrows switch the sheet and focus follows it, wrapping at both ends', async ({ page }) => {
+		await open(page);
+		await page.locator('.bt-sheet-tab-active').focus();
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(() => cell(page)).toBe('second');
+		await expect(page.locator('.bt-sheet-tab-active')).toBeFocused();
+		await expect(page.locator('.bt-sheet-tab-active')).toHaveText('Two');
+		await page.keyboard.press('End');
+		await expect.poll(() => cell(page)).toBe('third');
+		await expect(page.locator('.bt-sheet-tab-active')).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(() => cell(page)).toBe('first');
+		await page.keyboard.press('ArrowLeft');
+		await expect.poll(() => cell(page)).toBe('third');
+		await page.keyboard.press('Home');
+		await expect.poll(() => cell(page)).toBe('first');
+		await expect(page.locator('.bt-sheet-tab-active')).toBeFocused();
+	});
+	test('Enter and Space on a focused tab that is not selected select it', async ({ page }) => {
+		await open(page);
+		await page.locator('.bt-sheet-tab', { hasText: 'Three' }).focus();
+		await page.keyboard.press('Enter');
+		await expect.poll(() => cell(page)).toBe('third');
+		await page.locator('.bt-sheet-tab', { hasText: 'Two' }).focus();
+		await page.keyboard.press(' ');
+		await expect.poll(() => cell(page)).toBe('second');
+	});
+	test('keys the strip does not take are left to the page', async ({ page }) => {
+		await open(page);
+		await page.locator('.bt-sheet-tab-active').focus();
+		const handled = await page.evaluate(() => {
+			const tab = document.querySelector('.bt-sheet-tab-active')!;
+			return ['ArrowDown', 'a', 'Tab', 'Escape'].map(key => !tab.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+		});
+		expect(handled).toEqual([false, false, false, false]);
+		expect(await cell(page)).toBe('first');
+	});
+});
+
 test('the host\'s own Markdown engine draws the cells', async ({ page }) => {
 	await bare(page);
 	await leave(page, [TABLE]);
