@@ -221,6 +221,8 @@ node scripts/rich-table.cjs show  note.md --block 0        # the parsed table as
 node scripts/rich-table.cjs apply note.md --block 0 --op '<json>' [--dry-run]
 ```
 
+`--block` counts the blocks the note draws, as `list` numbers them. A `rich-table` fence written inside another fenced code block (as an example in a ````md` fence) is text, not a block, and is not counted.
+
 `--op` is one operation or a JSON array applied in order. Take ids from `show`; never invent them. Only the chosen block is rewritten, the rest of the note is left byte-for-byte. Common operations:
 
 ```json

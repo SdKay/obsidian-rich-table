@@ -9729,16 +9729,27 @@ function applyOp(doc, op) {
   if (problems.length > 0) throw new Error(`"${op.type}" refused: ${problems.join("; ")}`);
   applyStructuralOpV2(table, op);
 }
+function closingLine(lines, from, indent, fence) {
+  const closer = new RegExp(`^${indent}[ ]{0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}[ \\t\\r]*$`);
+  for (let j = from + 1; j < lines.length; j++) if (closer.test(lines[j] ?? "")) return j;
+  return -1;
+}
 function findBlocks(markdown) {
   const lines = markdown.split("\n");
   const blocks = [];
   for (let i = 0; i < lines.length; i++) {
-    const open = /^([ \t]*)(`{3,}|~{3,})\s*rich-table\s*$/.exec(lines[i] ?? "");
+    const open = /^([ \t]*)(`{3,}|~{3,})([^\r]*)\r?$/.exec(lines[i] ?? "");
     if (!open) continue;
     const indent = open[1] ?? "";
     const fence = open[2] ?? "```";
-    const closer = new RegExp(`^${indent}[ ]{0,3}${fence[0] === "`" ? "`" : "~"}{${fence.length},}[ \\t\\r]*$`);
-    const close = lines.findIndex((l, j) => j > i && closer.test(l));
+    const info = (open[3] ?? "").trim();
+    if (fence[0] === "`" && info.includes("`")) continue;
+    const close = closingLine(lines, i, indent, fence);
+    if (info !== "rich-table") {
+      if (close < 0) break;
+      i = close;
+      continue;
+    }
     if (close < 0) break;
     blocks.push({ start: i, end: close, source: lines.slice(i + 1, close).join("\n"), indent });
     i = close;
