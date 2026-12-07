@@ -67,6 +67,56 @@ test('the tabs of a workbook switch the sheet, in both directions', async ({ pag
 	await expect(page.locator('.bt-sheet-tab-add')).toHaveCount(0);
 });
 
+test.describe('blocks that look alike, nest, or meet a stylesheet late', () => {
+	test('two blocks with the same text are two drawings, and a change to one leaves the other', async ({ page }) => {
+		await bare(page);
+		await leave(page, [TABLE, TABLE]);
+		await mountAll(page);
+		const embeds = page.locator('.rich-table-embed');
+		await expect(embeds).toHaveCount(2);
+		await expect(embeds.nth(0).locator('tbody tr')).toHaveCount(2);
+		await expect(embeds.nth(1).locator('tbody tr')).toHaveCount(2);
+		const drawn = await page.evaluate(() => [...document.querySelectorAll('.rich-table-embed')].map(e => e.querySelectorAll('.bt-render-root').length));
+		expect(drawn).toEqual([1, 1]);
+		await page.evaluate(() => {
+			const RT = (window as unknown as { RT: { encodeSource(s: string): string } }).RT;
+			const second = document.querySelectorAll('.rich-table-embed')[1]!;
+			second.setAttribute('data-rich-table-source', RT.encodeSource('---\nversion: 2\ncolumns:\n  - { id: c_a, name: Changed }\nrows: []\n---\n'));
+		});
+		await mountAll(page);
+		await expect(embeds.nth(1).locator('thead th').first()).toHaveText('Changed');
+		await expect(embeds.nth(0).locator('thead th').first()).toHaveText('Item');
+		expect(await embeds.nth(0).locator('.bt-render-root').count(), 'the first was not drawn again').toBe(1);
+	});
+	test('a cell that holds a rich-table fence does not stop the block around it', async ({ page }) => {
+		await bare(page);
+		const inner = ['---', 'version: 2', 'columns:', '  - { id: c_a, name: Inner }', 'rows: []', '---', ''].join('\n');
+		const outer = ['---', 'version: 2', 'columns:', '  - { id: c_a, name: Outer, width: 200 }', 'rows:', '  - id: r_1', '    cells:', '      c_a: |-',
+			'        before', '        ```rich-table', ...inner.split('\n').map(l => '        ' + l), '        ```', '        after', '---', ''].join('\n');
+		await leave(page, [outer]);
+		const errors: string[] = [];
+		page.on('pageerror', e => errors.push(String(e)));
+		await mountAll(page);
+		await expect(page.locator('.rich-table-embed thead th').first()).toHaveText('Outer');
+		await expect(page.locator('.rich-table-embed tbody td').first()).toContainText('before');
+		await expect(page.locator('.rich-table-embed tbody td').first()).toContainText('after');
+		expect(errors).toEqual([]);
+		await expect(page.locator('.rich-table-embed .bt-version-banner')).toHaveCount(0);
+	});
+	test('a stylesheet that arrives after the block is drawn still gets the fixes that measure the stylesheet\'s own result', async ({ page }) => {
+		// No stylesheet yet: what the fixes measure (padding, fonts) is not decided, so they have to wait for it.
+		await page.setContent('<!doctype html><body><div id="page"></div></body>');
+		await page.addScriptTag({ path: BUNDLE });
+		await mountWith(page, oneCell('text `code` text'), '<p>text <code>code</code> text</p>');
+		const table = page.locator('.rich-table-embed table.bt-table').first();
+		expect(await table.evaluate(t => t.style.getPropertyValue('--bt-cell-line-height')), 'nothing was measured without a stylesheet').toBe('');
+		await page.addStyleTag({ path: STYLES });
+		await page.addStyleTag({ content: '.rich-table-embed code { padding: 8px 2px; background: #eee; display: inline-block; }' });
+		await expect.poll(() => table.evaluate(t => t.style.getPropertyValue('--bt-cell-line-height')), 'the line was widened once the stylesheet arrived').toMatch(/^\d+(\.\d+)?px$/);
+		await expect(page.locator('.bt-render-root-shell').first()).toHaveCSS('visibility', 'visible');
+	});
+});
+
 test.describe('the tabs of a workbook can be used from the keyboard', () => {
 	const THREE = ['---', 'version: 3', 'active_sheet: s_1', 'sheets:',
 		'  - { id: s_1, name: One, columns: [{ id: c_a, name: A }], rows: [{ id: r_1, cells: { c_a: first } }] }',
