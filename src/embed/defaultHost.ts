@@ -1,9 +1,10 @@
 import type { Host, HostMenu, MenuItemSpec, Scope } from '../host';
+import { renderBasicMarkdown } from './basicMarkdown';
 
 /**
  * A `Host` for a page that is not an app: the browser's DOM and nothing else. A host overrides what its platform does
- * better (its own menu, its own icons) and must give `renderMarkdown`: the package carries no Markdown engine, and a
- * table's cells are Markdown. Without one, cells show their text unformatted.
+ * better (its own menu, its own icons, its Markdown engine). Cells are Markdown: without an engine the page draws the
+ * small subset in basicMarkdown.ts, which has no maths or code colouring.
  */
 export interface DefaultHostOptions {
 	/** Draws a cell's Markdown into `el`. Links must come out as `a.internal-link` and `a.external-link`, tasks as
@@ -78,15 +79,7 @@ export function createDefaultHost(options: DefaultHostOptions = {}): Host {
 			doc.body.appendChild(note);
 			doc.defaultView?.setTimeout(() => note.remove(), 3000);
 		}),
-		renderMarkdown: options.renderMarkdown ?? ((markdown, el) => {
-			el.replaceChildren();
-			for (const paragraph of markdown.split(/\n\s*\n/)) {
-				const p = doc.createElement('p');
-				p.textContent = paragraph;
-				el.appendChild(p);
-			}
-			return Promise.resolve();
-		}),
+		renderMarkdown: options.renderMarkdown ?? ((markdown, el) => { renderBasicMarkdown(markdown, el); return Promise.resolve(); }),
 		icon: options.icon ?? ((el, name) => { el.dataset.icon = name; el.textContent = ''; }),
 	};
 }

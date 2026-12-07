@@ -497,6 +497,54 @@ test('a watcher on a page in another window uses that window\'s observer and tim
 	expect(used.timer, 'so does the timer').toBeGreaterThan(0);
 });
 
+/** What the built-in Markdown draws for `markdown`, as the markup it leaves in an element. */
+const drawBasic = (page: Page, markdown: string) => page.evaluate(md => {
+	const RT = (window as unknown as { RT: { createDefaultHost(): { renderMarkdown(m: string, el: HTMLElement, p: string, s: unknown): Promise<void> } } }).RT;
+	const el = document.createElement('div');
+	document.body.appendChild(el);
+	return RT.createDefaultHost().renderMarkdown(md, el, '', { register() { /* nothing */ }, registerDomEvent() { /* nothing */ } }).then(() => el.innerHTML);
+}, markdown);
+
+test.describe('the Markdown a page without an engine of its own draws in a cell', () => {
+	test('paragraphs, line breaks, emphasis, code, highlight and strike', async ({ page }) => {
+		await bare(page);
+		expect(await drawBasic(page, 'one **bold** and *slanted* and _also_ `code` ==marked== ~~gone~~\n\nsecond')).toBe(
+			'<p>one <strong>bold</strong> and <em>slanted</em> and <em>also</em> <code>code</code> <mark>marked</mark> <del>gone</del></p><p>second</p>');
+		expect(await drawBasic(page, 'a<br>b')).toBe('<p>a<br>b</p>');
+		expect(await drawBasic(page, 'soft\nbreak')).toBe('<p>soft<br>break</p>');
+	});
+	test('links the way the renderer recognises them, and a wikilink with its target', async ({ page }) => {
+		await bare(page);
+		expect(await drawBasic(page, '[site](https://x.y) and [[Note]] and [[Note|shown]]')).toBe(
+			'<p><a class="external-link" href="https://x.y" rel="noopener">site</a> and <a class="internal-link" data-href="Note">Note</a> and <a class="internal-link" data-href="Note">shown</a></p>');
+	});
+	test('lists, task lists and code blocks', async ({ page }) => {
+		await bare(page);
+		expect(await drawBasic(page, '- one\n- two\n\n1. first\n2. second')).toBe('<ul><li>one</li><li>two</li></ul><ol><li>first</li><li>second</li></ol>');
+		expect(await drawBasic(page, '- [ ] todo\n- [x] done')).toBe(
+			'<ul class="contains-task-list"><li class="task-list-item"><input class="task-list-item-checkbox" type="checkbox" data-task=" "> todo</li><li class="task-list-item is-checked"><input class="task-list-item-checkbox" type="checkbox" data-task="x" checked=""> done</li></ul>');
+		expect(await drawBasic(page, '```python\nx = 1 < 2\n```')).toBe('<pre><code class="language-python">x = 1 &lt; 2\n</code></pre>');
+		expect(await drawBasic(page, '> quoted')).toBe('<blockquote><p>quoted</p></blockquote>');
+	});
+	test('nothing in the text is taken for markup, and only safe links are links', async ({ page }) => {
+		await bare(page);
+		const html = await drawBasic(page, '<img src=x onerror=alert(1)> <script>alert(2)</script> [bad](javascript:alert(3)) [data](data:text/html,x) [ok](mailto:a@b.c)');
+		expect(html).not.toMatch(/<img|<script|href="javascript|href="data/i);
+		expect(html).toContain('&lt;script&gt;');
+		expect(html).toContain('href="mailto:a@b.c"');
+		expect(html, 'a link that is not safe is shown as its text').toContain('bad');
+	});
+	test('the renderer\'s own rewriting of lists and blank lines works on it', async ({ page }) => {
+		await bare(page);
+		const cell = ['---', 'version: 2', 'columns:', '  - { id: c_a, name: A, width: 240 }', 'rows:', '  - id: r_1', '    cells:', '      c_a: |-', '        - one', '        - two', '        ', '        after', '---', ''].join('\n');
+		await leave(page, [cell]);
+		await mountAll(page);
+		const td = page.locator('.rich-table-embed tbody td').first();
+		await expect(td.locator('.bt-list-block .bt-list-marker')).toHaveCount(2);
+		await expect(td).toContainText('after');
+	});
+});
+
 test('ending a mounted block removes what it put on the document', async ({ page }) => {
 	await bare(page);
 	await leave(page, [TABLE]);
