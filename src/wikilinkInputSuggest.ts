@@ -34,11 +34,11 @@ export class WikilinkInputSuggest extends AbstractInputSuggest<SuggestionItem> {
 	private triggered = false;
 
 	constructor(
-		app: App,
+		private readonly obsidian: App,
 		private readonly divEl: HTMLDivElement,
 		private readonly sourcePath: string,
 	) {
-		super(app, divEl);
+		super(obsidian, divEl);
 
 		this.onSelect((item) => { this.insertItem(item); });
 
@@ -173,7 +173,16 @@ export class WikilinkInputSuggest extends AbstractInputSuggest<SuggestionItem> {
 		this.divEl.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
 	}
 
+	/** Obsidian's "auto pair brackets" option. `getConfig` is not in the typings; an option that cannot be read counts as on, as before. */
+	private pairsBrackets(): boolean {
+		const vault = this.obsidian.vault as unknown as { getConfig?: (key: string) => unknown };
+		return vault.getConfig?.('autoPairBrackets') !== false;
+	}
+
 	private handleBracketPairing(evt: InputEvent): void {
+		// An input method sends its text as composition, possibly in several events for one key; cancelling them breaks it.
+		if (evt.isComposing || evt.inputType === 'insertCompositionText') return;
+		if (!this.pairsBrackets()) return;
 		if (evt.data === '[') {
 			evt.preventDefault();
 

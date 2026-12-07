@@ -618,6 +618,11 @@ export class FakeVault extends FakeEvents {
 	 *  every call site only ever reads .getBasePath(), never `instanceof`s it. */
 	adapter = { getBasePath: () => '/fake/vault' };
 
+	/** Obsidian's `vault.getConfig` (internal, not in the typings): the options a test sets on `window.__btVaultConfig` before the page loads. */
+	getConfig(key: string): unknown {
+		return (window as unknown as { __btVaultConfig?: Record<string, unknown> }).__btVaultConfig?.[key];
+	}
+
 	private ensureFolder(path: string): void {
 		let p = path;
 		while (p && !this.folders.has(p)) {
