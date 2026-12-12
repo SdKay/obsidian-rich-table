@@ -11,7 +11,7 @@
 
 import { stringifyYaml } from './yamlAdapter';
 import type { SheetDefV2, TableModelV2, WorkbookV3 } from './model';
-import { restore } from './extra';
+import { restore, weave } from './extra';
 
 export function serializeTable(model: TableModelV2): string {
 	const obj: Record<string, unknown> = { version: 2, ...serializeModelFields(model) };
@@ -132,7 +132,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 	if (m.header === false) obj.header = false;
 	if (typeof m.wrap === 'boolean') obj.wrap = m.wrap;
 	if (m.sort) { const e: Record<string, unknown> = { colId: m.sort.colId, dir: m.sort.dir }; restore(e, m.sort.extra); obj.sort = e; }
-	if (m.aggregate && m.aggregate.length > 0) obj.aggregate = m.aggregate;
+	if ((m.aggregate && m.aggregate.length > 0) || m.unknownAggregates?.length) obj.aggregate = weave(m.aggregate ?? [], m.unknownAggregates ?? []);
 	if (typeof m.freezeRows === 'number') obj.freezeRows = m.freezeRows;
 	if (typeof m.freezeCols === 'number') obj.freezeCols = m.freezeCols;
 	if (typeof m.viewWidth === 'number') obj.viewWidth = m.viewWidth;
@@ -140,8 +140,8 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 	if (m.statusBarMode) obj.statusBarMode = m.statusBarMode;
 	if (typeof m.statusBarScrollWidth === 'number') obj.statusBarScrollWidth = m.statusBarScrollWidth;
 	if (typeof m.zoom === 'number') obj.zoom = m.zoom;
-	if (m.views && m.views.length > 0) {
-		obj.views = m.views.map(v => {
+	if ((m.views && m.views.length > 0) || m.unknownViews?.length) {
+		const known = (m.views ?? []).map(v => {
 			const e: Record<string, unknown> = { id: v.id, type: v.type };
 			// Absent = derive the display name from the column header at render
 			// time — only written once the user explicitly renames the view.
@@ -151,6 +151,7 @@ function serializeModelFields(m: TableModelV2): Record<string, unknown> {
 			restore(e, v.extra);
 			return e;
 		});
+		obj.views = weave(known, m.unknownViews ?? []);
 		// Only meaningful alongside the views[] entries above.
 		if (m.activeViewId) obj.activeViewId = m.activeViewId;
 	}

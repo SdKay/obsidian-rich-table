@@ -20,3 +20,20 @@ export function restore(out: Record<string, unknown>, extra: Record<string, unkn
 		if (!(key in out)) out[key] = value;
 	}
 }
+
+/** Takes `key` out of what was kept, because the user has now set or cleared it: the old value must not come back. */
+export function forget(holder: { extra?: Record<string, unknown> }, key: string): void {
+	if (!holder.extra || !(key in holder.extra)) return;
+	delete holder.extra[key];
+	if (Object.keys(holder.extra).length === 0) delete holder.extra;
+}
+
+/**
+ * `known` with the entries this build did not read put back where they were. An entry whose place is past the end now,
+ * because the user removed some of the others, goes last; entries kept in the order they had.
+ */
+export function weave<T, U>(known: readonly T[], unknown: readonly { at: number; view: U }[]): (T | U)[] {
+	const out: (T | U)[] = [...known];
+	for (const { at, view } of [...unknown].sort((a, b) => a.at - b.at)) out.splice(Math.min(at, out.length), 0, view);
+	return out;
+}

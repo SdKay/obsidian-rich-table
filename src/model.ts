@@ -125,6 +125,10 @@ export interface ViewDefV2 {
 export interface TableModelV2 {
 	/** Keys of the block this build does not know, kept as read so a write does not lose them. */
 	extra?: Record<string, unknown>;
+	/** Summary rows this build does not have, kept as read with the place each had among them. */
+	unknownAggregates?: { at: number; view: unknown }[];
+	/** Views of a kind this build does not draw, kept as read with the place each had among the views. */
+	unknownViews?: { at: number; view: unknown }[];
 	version: 2;
 	title?: string;
 	columns: ColumnDefV2[];
