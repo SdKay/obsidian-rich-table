@@ -1,3 +1,4 @@
+import { mustSplitForClearing, wideRulesOf } from './styleSplitPlan';
 import type { ColumnDefV2, StyleRuleV2, TableModelV2 } from './model';
 import {
 	resolveStylesV2, resolveHeaderStylesV2, parseStyleTarget, matchesHeaderCell, matchesCell,
@@ -82,11 +83,11 @@ export function buildCellStyleContext(
 	rowIdx: number, colIdx: number,
 	model: TableModelV2,
 	onStructuralOp: StructuralOpHandler,
-): { sTarget: string; exactTarget: string; isMerge: boolean; rangeRule: StyleRuleV2 | null; applyStyle: ApplyStyleFn } {
+): { sTarget: string; ownTarget: string; isMerge: boolean; rangeRule: StyleRuleV2 | null; applyStyle: ApplyStyleFn } {
 	const col = model.columns[colIdx];
 	const row = rowIdx > 0 ? model.rows[rowIdx - 1] : null;
 	if (!col || (rowIdx > 0 && !row)) {
-		return { sTarget: '', exactTarget: '', isMerge: false, rangeRule: null, applyStyle: () => {} };
+		return { sTarget: '', ownTarget: '', isMerge: false, rangeRule: null, applyStyle: () => {} };
 	}
 	const rId = row?.id ?? '';
 	const cId = col.id;
@@ -105,19 +106,22 @@ export function buildCellStyleContext(
 			return rId ? matchesCell(t, rId, cId, model) : matchesHeaderCell(t, cId, model);
 		}) ?? null)
 		: null;
-	const exactTarget = merge ? sTarget : (rangeRule?.target ?? single);
 
 	const applyStyle: ApplyStyleFn = (bg, color, size, bold, italic) => {
 		if (merge) {
 			void onStructuralOp({ type: 'set-range-style', target: sTarget, bg, color, size, bold, italic });
-		} else if (rangeRule) {
-			void onStructuralOp({ type: 'split-range-style', rangeTarget: rangeRule.target, excludeRowId: rId, excludeColId: cId });
-			void onStructuralOp({ type: 'set-cell-style', rowId: rId, colId: cId, bg, color, size, bold, italic });
 		} else {
+			// A narrower rule overrides a wider one, so the wider rules stay unless the cell has to lose a
+			// background, text colour or size they give: a rule cannot switch those off.
+			if (mustSplitForClearing(model, rId, cId, { bg, color, size, bold, italic })) {
+				for (const wide of wideRulesOf(model, rId, cId)) {
+					void onStructuralOp({ type: 'split-range-style', rangeTarget: wide.target, excludeRowId: rId, excludeColId: cId });
+				}
+			}
 			void onStructuralOp({ type: 'set-cell-style', rowId: rId, colId: cId, bg, color, size, bold, italic });
 		}
 	};
-	return { sTarget, exactTarget, isMerge: !!merge, rangeRule, applyStyle };
+	return { sTarget, ownTarget: merge ? sTarget : single, isMerge: !!merge, rangeRule, applyStyle };
 }
 
 /** Raw stored value of a display cell — r=0 is the header (column name), r>=1 is a data row. */

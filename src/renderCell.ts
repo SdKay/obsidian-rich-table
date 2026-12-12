@@ -832,13 +832,13 @@ function openDataCellPanel(
 	style: { showTextColor: boolean; showBoldItalic?: boolean },
 ): void {
 	if (!edits.canAny(DATA_CELL_PANEL_OPS)) return;
-	const { sTarget, exactTarget, isMerge, rangeRule, applyStyle } = buildCellStyleContext(rowIdx, colIdx, model, edits.run);
+	const { sTarget, ownTarget, isMerge, rangeRule, applyStyle } = buildCellStyleContext(rowIdx, colIdx, model, edits.run);
 	openCellPanel({
 		component,
 		anchor: el, els: [el],
 		styleTarget: sTarget,
 		existingStyle: cellEffectiveStyle(model, rowIdx, colIdx),
-		inheritedStyle: cellInheritedStyle(model, rowIdx, colIdx, exactTarget),
+		inheritedStyle: cellInheritedStyle(model, rowIdx, colIdx, ownTarget),
 		// A typed cell offers a text colour only where a range or merge rule applies to it.
 		showTextColor: style.showTextColor || isMerge || !!rangeRule,
 		showBoldItalic: style.showBoldItalic,

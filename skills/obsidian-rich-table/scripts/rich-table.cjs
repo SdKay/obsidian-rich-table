@@ -7754,6 +7754,63 @@ function serializeStyleTarget(t) {
       return `header.${t.colId}`;
   }
 }
+function matchesCell(t, rowId, colId, model) {
+  switch (t.kind) {
+    case "header":
+    case "header-cell":
+      return false;
+    // header targets don't apply to data cells
+    case "cell":
+      return t.rowId === rowId && t.colId === colId;
+    case "row":
+      return t.rowId === rowId;
+    case "col":
+      return t.colId === colId;
+    case "row-range": {
+      const startIdx = model.rows.findIndex((r) => r.id === t.startRowId);
+      const endIdx = model.rows.findIndex((r) => r.id === t.endRowId);
+      const rowIdx = model.rows.findIndex((r) => r.id === rowId);
+      return rowIdx >= 0 && rowIdx >= Math.min(startIdx, endIdx) && rowIdx <= Math.max(startIdx, endIdx);
+    }
+    case "col-range": {
+      const startIdx = model.columns.findIndex((c) => c.id === t.startColId);
+      const endIdx = model.columns.findIndex((c) => c.id === t.endColId);
+      const colIdx = model.columns.findIndex((c) => c.id === colId);
+      return colIdx >= 0 && colIdx >= Math.min(startIdx, endIdx) && colIdx <= Math.max(startIdx, endIdx);
+    }
+    case "rect": {
+      const sRi = model.rows.findIndex((r) => r.id === t.startRowId);
+      const eRi = model.rows.findIndex((r) => r.id === t.endRowId);
+      const sCi = model.columns.findIndex((c) => c.id === t.startColId);
+      const eCi = model.columns.findIndex((c) => c.id === t.endColId);
+      const ri = model.rows.findIndex((r) => r.id === rowId);
+      const ci = model.columns.findIndex((c) => c.id === colId);
+      return ri >= 0 && ci >= 0 && ri >= Math.min(sRi, eRi) && ri <= Math.max(sRi, eRi) && ci >= Math.min(sCi, eCi) && ci <= Math.max(sCi, eCi);
+    }
+  }
+}
+function matchesHeaderCell(t, colId, model) {
+  switch (t.kind) {
+    case "header":
+      return true;
+    // applies to all header cells
+    case "header-cell":
+      return t.colId === colId;
+    case "col":
+      return t.colId === colId;
+    // column-wide rules cover header too
+    case "rect": {
+      const sRi = t.startRowId === "header" ? -1 : model.rows.findIndex((r) => r.id === t.startRowId);
+      const eRi = t.endRowId === "header" ? -1 : model.rows.findIndex((r) => r.id === t.endRowId);
+      const sCi = model.columns.findIndex((c) => c.id === t.startColId);
+      const eCi = model.columns.findIndex((c) => c.id === t.endColId);
+      const ci = model.columns.findIndex((c) => c.id === colId);
+      return ci >= 0 && -1 >= Math.min(sRi, eRi) && -1 <= Math.max(sRi, eRi) && ci >= Math.min(sCi, eCi) && ci <= Math.max(sCi, eCi);
+    }
+    default:
+      return false;
+  }
+}
 
 // src/tasks/taskFields.ts
 var TASK_FIELDS = [
@@ -9097,33 +9154,32 @@ function cellMatchesTargetV2(rowId, colId, target, model) {
 function splitRangeStyleV2(model, rangeTarget, excludeRowId, excludeColId) {
   const ruleIdx = model.styles.findIndex((s) => s.target === rangeTarget);
   if (ruleIdx < 0) return;
-  const [rule] = model.styles.splice(ruleIdx, 1);
-  if (!rule) return;
-  const m = /^(r_[^.]+)\.(c_[^:]+):(r_[^.]+)\.(c_.+)$/.exec(rangeTarget);
-  if (!m) return;
-  const ar = m[1], ac = m[2], er = m[3], ec = m[4];
-  if (!ar || !ac || !er || !ec) return;
-  const ar_i = model.rows.findIndex((x) => x.id === ar);
-  const er_i = model.rows.findIndex((x) => x.id === er);
-  const ac_i = model.columns.findIndex((x) => x.id === ac);
-  const ec_i = model.columns.findIndex((x) => x.id === ec);
-  for (let ri = Math.min(ar_i, er_i); ri <= Math.max(ar_i, er_i); ri++) {
-    const row = model.rows[ri];
-    if (!row || row.id === excludeRowId) continue;
-    for (let ci = Math.min(ac_i, ec_i); ci <= Math.max(ac_i, ec_i); ci++) {
-      const col = model.columns[ci];
-      if (!col) continue;
-      applyStylePropsV2(
-        model,
-        `${row.id}.${col.id}`,
-        rule.bg ?? null,
-        rule.color ?? null,
-        rule.size ?? null,
-        rule.bold ?? null,
-        rule.italic ?? null
-      );
-    }
+  const t = parseStyleTarget(rangeTarget);
+  if (!t || t.kind === "cell" || t.kind === "header-cell") return;
+  const rule = model.styles[ruleIdx];
+  const cells = [];
+  for (const row of model.rows) for (const col of model.columns) {
+    if (row.id === excludeRowId && col.id === excludeColId) continue;
+    if (matchesCell(t, row.id, col.id, model)) cells.push({ rowId: row.id, colId: col.id });
   }
+  const headers = model.columns.filter((c) => !(excludeRowId === "" && c.id === excludeColId) && matchesHeaderCell(t, c.id, model));
+  if (!cells.length && !headers.length) return;
+  model.styles.splice(ruleIdx, 1);
+  const copy = (target) => {
+    const own = { ...rule, target };
+    if (rule.extra) own.extra = { ...rule.extra };
+    const at = model.styles.findIndex((s) => s.target === target);
+    if (at < 0) {
+      model.styles.push(own);
+      return;
+    }
+    const have = model.styles[at];
+    for (const k of ["bg", "color", "bold", "italic", "size", "align"]) {
+      if (have[k] === void 0 && own[k] !== void 0) have[k] = own[k];
+    }
+  };
+  for (const c of cells) copy(`${c.rowId}.${c.colId}`);
+  for (const h of headers) copy(`header.${h.id}`);
 }
 
 // src/tableVersion.ts

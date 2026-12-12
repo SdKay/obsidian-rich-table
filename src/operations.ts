@@ -1,7 +1,7 @@
 import type { TableModelV2, ColumnDefV2, RowDefV2, StyleRuleV2, MergeRangeV2, AggType, ViewDefV2 } from './model';
 import { genId } from './idGen';
 import { forget } from './extra';
-import { parseStyleTarget, serializeStyleTarget } from './styleTarget';
+import { matchesCell, matchesHeaderCell, parseStyleTarget, serializeStyleTarget } from './styleTarget';
 import { recomputeFormulas } from './formula';
 import { fieldById } from './tasks/taskFields';
 
@@ -1910,28 +1910,31 @@ export function cellMatchesTargetV2(rowId: string, colId: string, target: string
 function splitRangeStyleV2(model: TableModelV2, rangeTarget: string, excludeRowId: string, excludeColId: string): void {
 	const ruleIdx = model.styles.findIndex(s => s.target === rangeTarget);
 	if (ruleIdx < 0) return;
-	const [rule] = model.styles.splice(ruleIdx, 1);
-	if (!rule) return;
+	const t = parseStyleTarget(rangeTarget);
+	if (!t || t.kind === 'cell' || t.kind === 'header-cell') return;
+	const rule = model.styles[ruleIdx]!;
 
-	const m = /^(r_[^.]+)\.(c_[^:]+):(r_[^.]+)\.(c_.+)$/.exec(rangeTarget);
-	if (!m) return; // only rectangle splits supported for now
-
-	const ar = m[1], ac = m[2], er = m[3], ec = m[4];
-	if (!ar || !ac || !er || !ec) return;
-	const ar_i = model.rows.findIndex(x => x.id === ar);
-	const er_i = model.rows.findIndex(x => x.id === er);
-	const ac_i = model.columns.findIndex(x => x.id === ac);
-	const ec_i = model.columns.findIndex(x => x.id === ec);
-
-	for (let ri = Math.min(ar_i, er_i); ri <= Math.max(ar_i, er_i); ri++) {
-		const row = model.rows[ri];
-		if (!row || row.id === excludeRowId) continue;
-		for (let ci = Math.min(ac_i, ec_i); ci <= Math.max(ac_i, ec_i); ci++) {
-			const col = model.columns[ci];
-			if (!col) continue;
-			applyStylePropsV2(model, `${row.id}.${col.id}`,
-				rule.bg ?? null, rule.color ?? null, rule.size ?? null,
-				rule.bold ?? null, rule.italic ?? null);
-		}
+	// Every cell the rule covers but the excluded one. The panel names a header cell by an empty row id.
+	const cells: { rowId: string; colId: string }[] = [];
+	for (const row of model.rows) for (const col of model.columns) {
+		if (row.id === excludeRowId && col.id === excludeColId) continue;
+		if (matchesCell(t, row.id, col.id, model)) cells.push({ rowId: row.id, colId: col.id });
 	}
+	const headers = model.columns.filter(c => !(excludeRowId === '' && c.id === excludeColId) && matchesHeaderCell(t, c.id, model));
+	if (!cells.length && !headers.length) return;
+
+	model.styles.splice(ruleIdx, 1);
+	const copy = (target: string) => {
+		const own: StyleRuleV2 = { ...rule, target };
+		if (rule.extra) own.extra = { ...rule.extra };
+		const at = model.styles.findIndex(s => s.target === target);
+		if (at < 0) { model.styles.push(own); return; }
+		// A narrower rule already there keeps what it set; the split only fills in what it left unset.
+		const have = model.styles[at]!;
+		for (const k of ['bg', 'color', 'bold', 'italic', 'size', 'align'] as const) {
+			if (have[k] === undefined && own[k] !== undefined) (have as unknown as Record<string, unknown>)[k] = own[k];
+		}
+	};
+	for (const c of cells) copy(`${c.rowId}.${c.colId}`);
+	for (const h of headers) copy(`header.${h.id}`);
 }
