@@ -173,10 +173,10 @@ export class WikilinkInputSuggest extends AbstractInputSuggest<SuggestionItem> {
 		this.divEl.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
 	}
 
-	/** Obsidian's "auto pair brackets" option. `getConfig` is not in the typings; an option that cannot be read counts as on, as before. */
+	/** Obsidian's "auto pair brackets" option. `getConfig` is not in the typings; an option that cannot be read, or a host with no vault to ask, counts as on, as before. */
 	private pairsBrackets(): boolean {
-		const vault = this.obsidian.vault as unknown as { getConfig?: (key: string) => unknown };
-		return vault.getConfig?.('autoPairBrackets') !== false;
+		const vault = this.obsidian.vault as unknown as { getConfig?: (key: string) => unknown } | undefined;
+		return vault?.getConfig?.('autoPairBrackets') !== false;
 	}
 
 	private handleBracketPairing(evt: InputEvent): void {

@@ -76,3 +76,70 @@ test.describe('the pairing follows the vault\'s "auto pair brackets" option', ()
 		expect(await typeInCell(page, renderBlock, '[')).toBe('[]');
 	});
 });
+
+// What choosing a suggestion does to the text around it. The popup is Obsidian's; the harness stands in for it with a hook
+// that picks a suggestion on the suggest an editor has.
+test.describe('choosing a link suggestion in a cell', () => {
+	const choose = (page: Page, linkText: string) => page.evaluate(text => {
+		const editor = document.querySelector('.bt-cell-editor')!;
+		const suggest = (window as unknown as { __btSuggests: Map<Element, { chooseSuggestion(item: unknown): void }> }).__btSuggests.get(editor)!;
+		suggest.chooseSuggestion({ type: 'file', file: { path: `${text}.md` }, linkText: text });
+	}, linkText);
+	const open = async (page: Page, renderBlock: (s: string) => Promise<unknown>) => {
+		await renderBlock(SOURCE);
+		await page.locator('.bt-table tbody td').first().click();
+		await expect(page.locator('.bt-cell-editor')).toBeFocused();
+	};
+	const caret = (page: Page) => page.evaluate(() => {
+		const editor = document.querySelector('.bt-cell-editor')!;
+		const sel = window.getSelection()!;
+		const range = document.createRange();
+		range.selectNodeContents(editor);
+		range.setEnd(sel.anchorNode!, sel.anchorOffset);
+		return range.toString().length;
+	});
+
+	test('two brackets then a chosen file give the whole link, and no bracket is left over', async ({ page, renderBlock }) => {
+		await open(page, renderBlock);
+		await page.keyboard.type('[[');
+		expect(await editorText(page)).toBe('[[]');
+		await page.keyboard.type('No');
+		await choose(page, 'Note');
+		expect(await editorText(page)).toBe('[[Note]]');
+		expect(await caret(page), 'the caret is after the link').toBe('[[Note]]'.length);
+	});
+	test('the text before the link and the text after it stay', async ({ page, renderBlock }) => {
+		await open(page, renderBlock);
+		await page.keyboard.type('see ');
+		await page.keyboard.type('[[');
+		await page.keyboard.type('N');
+		await choose(page, 'Note');
+		await page.keyboard.type(' ok');
+		expect(await editorText(page)).toBe('see [[Note]] ok');
+	});
+	test('an alias already typed is kept', async ({ page, renderBlock }) => {
+		await open(page, renderBlock);
+		await page.keyboard.type('[[');
+		await page.keyboard.type('No|shown');
+		await choose(page, 'Note');
+		expect(await editorText(page)).toBe('[[Note|shown]]');
+	});
+	test('both closing brackets that are already there are taken, so choosing inside a typed link leaves it whole', async ({ page, renderBlock }) => {
+		await withConfig(page, { autoPairBrackets: false });
+		await open(page, renderBlock);
+		await page.keyboard.type('[[x]]');
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('ArrowLeft');
+		await choose(page, 'Note');
+		expect(await editorText(page)).toBe('[[Note]]');
+		expect(await caret(page)).toBe('[[Note]]'.length);
+	});
+	test('with the vault\'s pairing off, the closing brackets are not there to be taken, and the link is still whole', async ({ page, renderBlock }) => {
+		await withConfig(page, { autoPairBrackets: false });
+		await open(page, renderBlock);
+		await page.keyboard.type('[[No');
+		expect(await editorText(page)).toBe('[[No');
+		await choose(page, 'Note');
+		expect(await editorText(page)).toBe('[[Note]]');
+	});
+});

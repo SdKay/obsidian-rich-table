@@ -533,6 +533,9 @@ export class AbstractInputSuggest<T> {
 	constructor(app: unknown, textInputEl: HTMLElement) {
 		this.app = app;
 		this.textInputEl = textInputEl;
+		// Test hook: the suggests built for an element, so a test can pick a suggestion on the one an editor has.
+		const all = ((window as unknown as { __btSuggests?: Map<HTMLElement, AbstractInputSuggest<unknown>> }).__btSuggests ??= new Map());
+		all.set(textInputEl, this as AbstractInputSuggest<unknown>);
 	}
 	/**
 	 * The real API's selection hook. Present because its ABSENCE broke edit mode
