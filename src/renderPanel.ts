@@ -11,6 +11,7 @@ import { copyRangeToClipboard, copyRangeAsMarkdown } from './renderClipboard';
 import { pinHover, showMenuPinned } from './renderHoverPin';
 import type { TableEdits, TableOp, TableOpType } from './tableEdits';
 import { placePanel } from './panelPlace';
+import { triStateOf, nextTriState, triStateValue, triStateShows, type TriState } from './triState';
 import { MAX_INSERT_COUNT } from './operations';
 
 export interface CellOpDef {
@@ -106,6 +107,8 @@ export interface CellPanelConfig {
 	styleTarget:     string;
 	existingStyle:   { bg?: string; color?: string; size?: number; bold?: boolean; italic?: boolean };
 	inheritedStyle?: { bg?: string; color?: string; size?: number; bold?: boolean; italic?: boolean };
+	/** What the panel's own target says about bold and italic (`false` is a value). Absent: no rule, or none for that property. */
+	ownStyle?:       { bold?: boolean; italic?: boolean };
 	showTextColor:   boolean;
 	showBoldItalic?: boolean; // default true; false for typed cells where pill overrides bold/italic
 	/** Default true. False hides the whole background/text-color/size/bold/
@@ -402,7 +405,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	// Close any panel that is currently open (restores preview styles on the old cells).
 	closeActivePanel?.();
 
-	const { component, anchor, els, existingStyle, inheritedStyle = {}, showTextColor, cellOps, kindSection, onApplyStyle } = config;
+	const { component, anchor, els, existingStyle, inheritedStyle = {}, ownStyle, showTextColor, cellOps, kindSection, onApplyStyle } = config;
 
 	const saved = els.map(e => ({
 		bg:       e.style.getPropertyValue('background-color'),
@@ -479,6 +482,8 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	let sizeInput: HTMLInputElement | null = null;
 	let boldCheck: HTMLInputElement | null = null;
 	let italicCheck: HTMLInputElement | null = null;
+	let boldState: TriState = 'inherit';
+	let italicState: TriState = 'inherit';
 	let clearBtn: HTMLButtonElement | null = null;
 	let applyBtn: HTMLButtonElement | null = null;
 
@@ -514,13 +519,13 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 		if (config.showBoldItalic !== false) {
 			const boldRow  = styleEl.createDiv({ cls: 'bt-cp-style-row' });
 			boldRow.createSpan({ cls: 'bt-cp-style-label', text: t('bold') });
-			boldCheck = boldRow.createEl('input', { attr: { type: 'checkbox' } });
-			boldCheck.checked = !!existingStyle.bold;
+			boldCheck = boldRow.createEl('input', { cls: 'bt-sp-tri', attr: { type: 'checkbox' } });
+			boldState = triStateOf(ownStyle ? ownStyle.bold : existingStyle.bold || undefined);
 
 			const italicRow  = styleEl.createDiv({ cls: 'bt-cp-style-row' });
 			italicRow.createSpan({ cls: 'bt-cp-style-label', text: t('italic') });
-			italicCheck = italicRow.createEl('input', { attr: { type: 'checkbox' } });
-			italicCheck.checked = !!existingStyle.italic;
+			italicCheck = italicRow.createEl('input', { cls: 'bt-sp-tri', attr: { type: 'checkbox' } });
+			italicState = triStateOf(ownStyle ? ownStyle.italic : existingStyle.italic || undefined);
 		}
 
 		const styleFoot = styleEl.createDiv({ cls: 'bt-cp-style-footer' });
@@ -547,8 +552,8 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 				e.style.removeProperty('font-size');
 				e.style.removeProperty('--bt-cell-font-size');
 			}
-			e.toggleClass('bt-bold',   !!(boldCheck?.checked   || (inheritedStyle.bold   && !boldCheck?.checked)));
-			e.toggleClass('bt-italic', !!(italicCheck?.checked || (inheritedStyle.italic && !italicCheck?.checked)));
+			e.toggleClass('bt-bold',   triStateShows(boldState,   inheritedStyle.bold));
+			e.toggleClass('bt-italic', triStateShows(italicState, inheritedStyle.italic));
 		}
 	};
 	bgEnable?.addEventListener('change', () => { if (bgPicker && bgEnable) bgPicker.disabled = !bgEnable.checked; preview(); });
@@ -556,8 +561,17 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 	colorEnable?.addEventListener('change', () => { if (colorPicker) colorPicker.disabled = !colorEnable?.checked; preview(); });
 	colorPicker?.addEventListener('input', preview);
 	sizeInput?.addEventListener('input', preview);
-	boldCheck?.addEventListener('change', preview);
-	italicCheck?.addEventListener('change', preview);
+	const showState = (box: HTMLInputElement | null, s: TriState) => {
+		if (!box) return;
+		box.indeterminate = s === 'inherit';
+		box.checked = s === 'on';
+		box.dataset.btState = s;
+	};
+	showState(boldCheck, boldState);
+	showState(italicCheck, italicState);
+	// A click cycles inherit, on, off; the browser's own toggle is replaced by it.
+	boldCheck?.addEventListener('click', () => { boldState = nextTriState(boldState); showState(boldCheck, boldState); preview(); });
+	italicCheck?.addEventListener('click', () => { italicState = nextTriState(italicState); showState(italicCheck, italicState); preview(); });
 
 	if (kindSection) {
 		const { kinds, run } = kindSection;
@@ -615,8 +629,8 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 			bgEnable?.checked ? (bgPicker?.value ?? null) : null,
 			colorEnable?.checked ? (colorPicker?.value ?? null) : null,
 			sizeInput?.value.trim() ? parseInt(sizeInput.value.trim(), 10) : null,
-			boldCheck ? (boldCheck.checked ? true : null) : null,
-			italicCheck ? (italicCheck.checked ? true : null) : null,
+			boldCheck ? triStateValue(boldState) : null,
+			italicCheck ? triStateValue(italicState) : null,
 		);
 		close(false);
 	});

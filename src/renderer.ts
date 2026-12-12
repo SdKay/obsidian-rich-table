@@ -8,7 +8,7 @@ import { renderAggregateRows } from './renderAggregate';
 import { renderCalendarBoard } from './renderCalendar';
 import { renderRow } from './renderCell';
 import { renderCellDragSelect } from './renderCellDragSelect';
-import { cellEffectiveStyle } from './renderCellStyle';
+import { cellEffectiveStyle, ownBoldItalic } from './renderCellStyle';
 import { copyRangeAsMarkdown, copyRangeToClipboard } from './renderClipboard';
 import { renderCtrlCol } from './renderCtrlCol';
 import { renderEdgeStrips } from './renderEdgeStrips';
@@ -781,6 +781,7 @@ export async function renderTable(
 			els: selectedEls,
 			styleTarget: rangeTarget,
 			existingStyle,
+			ownStyle: ownBoldItalic(model, rangeTarget),
 			showTextColor: true,
 			styleEditable: edits.can('set-range-style'),
 			cellOps: withEdits([

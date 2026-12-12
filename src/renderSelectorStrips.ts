@@ -12,6 +12,7 @@ import { copyRangeAsMarkdown, copyRangeToClipboard } from './renderClipboard';
 import { selectorAxisOffset, type VisibleGeom } from './renderGeometry';
 import { colId, rowId } from './renderGridHelpers';
 import { showMenuPinned } from './renderHoverPin';
+import { ownBoldItalic } from './renderCellStyle';
 import { ownCells, ownCols, ownRows } from './renderOwnScope';
 import { buildAlignCellOp, openCellPanel, withEdits, type CellOpEntry } from './renderPanel';
 import { liftBlock, type BlockLift } from './renderReorderDrag';
@@ -907,6 +908,7 @@ export function renderSelectorStrips(ctx: RenderSelectorStripsContext): void {
 				styleTarget: target,
 				existingStyle: existing,
 				inheritedStyle: {},
+				ownStyle: ownBoldItalic(model, target),
 				showTextColor: true,
 				cellOps,
 				styleEditable: edits.can('set-range-style'),

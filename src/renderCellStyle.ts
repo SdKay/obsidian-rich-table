@@ -70,6 +70,15 @@ export function cellInheritedStyle(
 	return resolveStylesV2(filtered, row.id, col.id, model);
 }
 
+/** What the rule on exactly `target` says about bold and italic; a missing rule says nothing. */
+export function ownBoldItalic(model: TableModelV2, target: string): { bold?: boolean; italic?: boolean } {
+	const rule = model.styles.find(s => s.target === target);
+	const out: { bold?: boolean; italic?: boolean } = {};
+	if (rule?.bold !== undefined) out.bold = rule.bold;
+	if (rule?.italic !== undefined) out.italic = rule.italic;
+	return out;
+}
+
 export type ApplyStyleFn = (bg: string | null, color: string | null, size: number | null, bold: boolean | null, italic: boolean | null) => void;
 
 /**

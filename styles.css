@@ -2157,6 +2157,16 @@
 	padding: 2px 0;
 }
 
+/* Bold and italic answer three ways: no opinion (half-selected), on, and off against a wider rule. */
+.bt-cp-style-row .bt-sp-tri[data-bt-state="off"] {
+	appearance: none;
+	width: 14px;
+	height: 14px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--text-muted) calc(50% - 1px), var(--text-muted) calc(50% + 1px), transparent calc(50% + 1px));
+}
+
 .bt-cp-style-label {
 	flex: 1;
 	font-size: var(--font-ui-smaller);

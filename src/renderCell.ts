@@ -9,7 +9,7 @@ import type { ColumnKinds } from './columnKind';
 import type { TableEdits } from './tableEdits';
 import { rowId, colId, getMergeOrigin, isRowFiltered, splitChoices, type ResolvedMerge } from './renderGridHelpers';
 import {
-	cellEffectiveStyle, cellInheritedStyle, buildCellStyleContext,
+	cellEffectiveStyle, cellInheritedStyle, ownBoldItalic, buildCellStyleContext,
 	applyColStyle, applyResolvedStyle,
 } from './renderCellStyle';
 import type { ResolvedStyleV2 } from './styleTarget';
@@ -350,6 +350,7 @@ async function renderHeaderCell(options: RenderHeaderCellOptions): Promise<void>
 			styleTarget: `header.${col.id}`,
 			existingStyle: cellEffectiveStyle(model, 0, colIdx),
 			inheritedStyle: cellInheritedStyle(model, 0, colIdx),
+			ownStyle: ownBoldItalic(model, `header.${col.id}`),
 			showTextColor: true,
 			styleEditable: edits.can('set-range-style'),
 			cellOps: ops,
@@ -839,6 +840,7 @@ function openDataCellPanel(
 		styleTarget: sTarget,
 		existingStyle: cellEffectiveStyle(model, rowIdx, colIdx),
 		inheritedStyle: cellInheritedStyle(model, rowIdx, colIdx, ownTarget),
+		ownStyle: ownBoldItalic(model, ownTarget),
 		// A typed cell offers a text colour only where a range or merge rule applies to it.
 		showTextColor: style.showTextColor || isMerge || !!rangeRule,
 		showBoldItalic: style.showBoldItalic,
