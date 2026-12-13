@@ -310,6 +310,7 @@ Notes:
 - **The header row takes part** — arrow up from the first data row to reach it; typing there renames the column.
 - **Merged cells** are entered at their anchor, never at a position they cover; **hidden and filtered-out** rows and columns are skipped.
 - **Typed columns** behave per type: a date cell opens the native picker, where the arrow keys step the day/month/year segments instead; a choice cell opens Obsidian's own value menu, which you navigate as any Obsidian menu. `Tab` commits and moves on from either.
+- **Sheet tabs** are a tab strip: `Tab` brings focus to the selected tab, `←` `→` select the previous / next sheet (wrapping at the ends), `Home` / `End` the first / last, and `Enter` or `Space` select the focused tab. This works in a locked block too, since choosing a sheet does not edit it.
 
 ---
 
