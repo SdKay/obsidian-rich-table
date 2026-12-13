@@ -9,6 +9,26 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+	{ version: "1.7.7", date: "2026-12-13", changes: [
+		"fix: a tall panel no longer pushes its Apply button out of the window",
+		"feat: sheet tabs can be used from the keyboard",
+		"feat: the style panel's bold and italic boxes can also switch a wider rule's bold or italic off",
+		"fix: typing a bracket in a cell no longer adds extra brackets with an input method, and pairing follows Obsidian's option",
+		"fix: changing one cell under a column or row style no longer deletes that style for the other cells",
+		"fix: keep the current view set when it is a kind of view this version does not draw",
+		"fix: keep a value of an alignment, sort direction or view this version does not know",
+		"fix: keep the unknown keys inside sort, tasks, xlsxSource and the view settings too",
+		"fix: a formula no longer takes 1e3, 0x10 or Infinity in a cell for a number",
+		"fix: keep the keys of a block this version does not know when it is edited",
+		"fix: a column whose header is a bare number or true/false is kept and shown as that text",
+		"fix: a style rule can switch bold and italic off, so one cell can opt out of a bold column",
+		"fix: whether a cell holds a date no longer depends on the time zone of the machine",
+		"fix: a column whose type is named like an object's own member is sorted as a column of an unknown type",
+		"fix: the command-line tool and static sites no longer count a block shown as an example inside another code fence",
+		"fix: offer \"convert to rich-table\" on a Markdown table in Live Preview",
+		"fix: keep a cell's font size when the page around the table sizes its own paragraphs",
+		"fix: keep a code block inside a table cell from cutting the block short when it is found in a note",
+	] },
 	{ version: "1.7.6", date: "2026-11-29", changes: [
 		"refactor: write a multi-sheet block as version 2 like any other table",
 		"feat: put the paste button first among the ways to begin a table",
