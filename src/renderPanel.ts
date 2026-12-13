@@ -439,15 +439,17 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 
 	const panel = activeDocument.body.createDiv({ cls: 'bt-cell-panel' });
 	panel.setCssProps({ '--bt-cp-top': `${top}px`, '--bt-cp-left': `${left}px` });
+	// The entries scroll when the panel is shorter than they are; the style section below stays in view.
+	const scroll = panel.createDiv({ cls: 'bt-cp-scroll' });
 
 	// Cell ops
 	if (cellOps.length > 0) {
 		for (const op of cellOps) {
 			if ('divider' in op) {
-				panel.createDiv({ cls: 'bt-cp-divider' });
+				scroll.createDiv({ cls: 'bt-cp-divider' });
 				continue;
 			}
-			const item = panel.createDiv({ cls: `bt-cp-item${op.danger ? ' bt-cp-danger' : ''}` });
+			const item = scroll.createDiv({ cls: `bt-cp-item${op.danger ? ' bt-cp-danger' : ''}` });
 			const iconEl = item.createSpan({ cls: 'bt-cp-item-icon' });
 			setIcon(iconEl, op.icon);
 			if (op.counted) {
@@ -468,7 +470,7 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 			item.createSpan({ text: op.label });
 			item.addEventListener('click', (evt: MouseEvent) => { op.action(evt, 1); close(false); });
 		}
-		panel.createDiv({ cls: 'bt-cp-divider' });
+		scroll.createDiv({ cls: 'bt-cp-divider' });
 	}
 
 	// Style section — entirely skipped (no controls, no Apply/Clear footer) when
@@ -575,8 +577,8 @@ export function openCellPanel(config: CellPanelConfig): HTMLElement {
 
 	if (kindSection) {
 		const { kinds, run } = kindSection;
-		panel.createDiv({ cls: 'bt-cp-divider' });
-		const typeRow  = panel.createDiv({ cls: 'bt-cp-type-row' });
+		scroll.createDiv({ cls: 'bt-cp-divider' });
+		const typeRow  = scroll.createDiv({ cls: 'bt-cp-type-row' });
 		const typeLeft = typeRow.createDiv({ cls: 'bt-cp-type-left' });
 		const tIcon    = typeLeft.createSpan({ cls: 'bt-cp-item-icon' });
 		setIcon(tIcon, 'tag');

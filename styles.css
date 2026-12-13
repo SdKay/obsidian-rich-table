@@ -2097,11 +2097,24 @@
 	z-index: var(--layer-popover);
 	width: 230px;
 	max-height: var(--bt-cp-maxh, none);
+	display: flex;
+	flex-direction: column;
 	background: var(--background-primary);
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	box-shadow: var(--shadow-m);
+	overflow: hidden;
+}
+
+/* Only the entries scroll; the style section (and its Apply) stays in view. */
+.bt-cell-panel .bt-cp-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
 	overflow-y: auto;
+}
+
+.bt-cell-panel .bt-cp-style {
+	flex: none;
 }
 
 .bt-cp-item {
