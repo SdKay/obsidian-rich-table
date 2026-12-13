@@ -9522,15 +9522,12 @@ function parseViews(raw) {
 }
 
 // src/blockSplice.ts
-function bodyLinesOf(body) {
-  return body.trimEnd() === "" ? [] : body.trimEnd().split("\n");
-}
 function spliceBlock(content, lineStart, lineEnd, body) {
   const lines = content.split("\n");
   const fence = lines[lineStart] ?? "";
   const indent = /^[ \t]*/.exec(fence)[0];
   const eol = fence.endsWith("\r") ? "\r" : "";
-  const bodyLines = bodyLinesOf(body).map((l) => (l === "" ? l : indent + l) + eol);
+  const bodyLines = body.trimEnd() === "" ? [] : body.trimEnd().split("\n").map((l) => (l === "" ? l : indent + l) + eol);
   return [...lines.slice(0, lineStart + 1), ...bodyLines, ...lines.slice(lineEnd)].join("\n");
 }
 
