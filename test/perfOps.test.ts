@@ -4,9 +4,9 @@ import { OPS, MIN_ROWS, MAX_REPS, FLIPS } from './perf/ops';
 import { STATEFUL } from './perf/stateful';
 import { GESTURE_IDS } from './perf/gestures';
 import { tableSource } from './perf/tables';
-import { parseSource } from '../src/parser';
-import { applyOp } from '../src/core';
-import type { TableOp } from '../src/tableEdits';
+import { parseSource } from '../../rich-table/packages/core/src/parser';
+import { applyOp } from '../../rich-table/packages/core/src/core';
+import type { TableOp } from '../../rich-table/packages/render/src/tableEdits';
 
 const rebuildOps = Object.entries(COVERAGE).filter(([, v]) => typeof v === 'string' && v.startsWith('rebuild:')).map(([k]) => k);
 const gestureOps = Object.entries(COVERAGE).filter(([, v]) => typeof v === 'string' && !v.startsWith('rebuild:')) as [string, string][];

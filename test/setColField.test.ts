@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { applyStructuralOpV2 } from '../src/operations';
-import type { TableModelV2 } from '../src/model';
+import { applyStructuralOpV2 } from '../../rich-table/packages/core/src/operations';
+import type { TableModelV2 } from '../../rich-table/packages/core/src/model';
 import { tasksAccepts } from '../src/tasks/taskOps';
 
 // A tasks table's column shows one property of each task (its field). Choosing the field from the column menu sends

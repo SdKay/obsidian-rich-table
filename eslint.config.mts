@@ -11,6 +11,7 @@ export default defineConfig(
 		'esbuild.config.mjs',
 		'changelog-gen.mjs',
 		'static-export-css-gen.mjs',
+		'packages',
 		// Node command-line tool for agents, not plugin code: it prints to the terminal by design.
 		'src/cli.ts',
 		'skills',
@@ -43,4 +44,15 @@ export default defineConfig(
 		},
 	},
 	...obsidianmd.configs.recommended,
+	{
+		// The embed layer is for pages that are not Obsidian. It has to work before the element helpers these rules ask for
+		// exist (it is what installs them) and must not name a window other than the one it is given, so the two rules that
+		// steer code toward Obsidian's helpers do not apply to it. Every other rule does. The same holds for a piece of
+		// drawing that a host-free layer and the plugin share (blockBanner.ts): it is drawn into whatever document it is given.
+		files: ['src/embed/**/*.ts', 'src/blockBanner.ts'],
+		rules: {
+			'obsidianmd/prefer-create-el': 'off',
+			'obsidianmd/no-global-this': 'off',
+		},
+	},
 );

@@ -45,6 +45,22 @@ test('refuses a block written by a newer build, wherever its version line is', a
 	await expect(page.locator('td.bt-td')).toHaveCount(0);
 });
 
+test('the button of a block written by a newer build opens the plugin\'s page in the community store', async ({ page, renderBlock }) => {
+	await page.addInitScript(() => {
+		(window as unknown as { __opened: string[] }).__opened = [];
+		window.open = (url?: string | URL) => { (window as unknown as { __opened: string[] }).__opened.push(String(url)); return null; };
+	});
+	await renderBlock('columns:\n  - { id: c_a, name: Alpha }\nrows: []\nversion: 99\n');
+	await page.locator('.bt-version-banner-btn').click();
+	expect(await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened)).toEqual(['obsidian://show-plugin?id=rich-table']);
+});
+
+test('a block that cannot be read has no store button', async ({ page, renderBlock }) => {
+	await renderBlock('---\nversion: 2\ncolumns: [oops\n---\n');
+	await expect(page.locator('.bt-version-banner')).toBeVisible();
+	await expect(page.locator('.bt-version-banner-btn')).toHaveCount(0);
+});
+
 // A block under a list item: the fence and every line inside carry the list's indent.
 const LIST_BLOCK = `---\n${BODY}---\n`;
 

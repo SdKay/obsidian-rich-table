@@ -2,7 +2,7 @@
  * Every operation the plugin can carry out, and the scenario that measures what it costs or the reason it is left out.
  * Typed over the operation unions, so an operation added without a line here does not compile, as with opEffect.ts.
  */
-import type { TableOpType } from '../../src/tableEdits';
+import type { TableOpType } from '../../../rich-table/packages/render/src/tableEdits';
 
 /**
  * - `rebuild:<op>`  the operation is written to the note and the table is drawn again from it; what the user waits for.

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { watchXlsxFile, XLSX_REFRESH_DELAY_MS } from '../src/xlsxFileWatch';
+import { watchXlsxFile, XLSX_REFRESH_DELAY_MS } from '@sdkxyx/rich-table-xlsx';
+import { vaultXlsxFiles } from '../src/xlsxVaultFiles';
+import { TFile } from 'obsidian';
 
 type Handler = (...args: never[]) => void;
 
@@ -17,7 +19,8 @@ function fakeVault() {
 	};
 }
 
-const file = (path: string) => ({ path });
+// The vault's files are TFile instances; a rename is told apart from a folder's by that.
+const file = (path: string) => Object.assign(new TFile(), { path });
 
 describe('watchXlsxFile', () => {
 	beforeEach(() => {
@@ -30,7 +33,7 @@ describe('watchXlsxFile', () => {
 		const vault = fakeVault();
 		const onRefresh = vi.fn();
 		const onRenamed = vi.fn();
-		const watch = watchXlsxFile(vault as never, 'data/a.xlsx', { onRefresh, onRenamed });
+		const watch = watchXlsxFile(vaultXlsxFiles({ vault } as never), 'data/a.xlsx', { onRefresh, onRenamed });
 		return { vault, onRefresh, onRenamed, watch };
 	};
 
@@ -74,7 +77,7 @@ describe('watchXlsxFile', () => {
 		const { vault, onRefresh, onRenamed } = start();
 		const moved = file('moved/a.xlsx');
 		vault.emit('rename', moved, 'data/a.xlsx');
-		expect(onRenamed).toHaveBeenCalledWith(moved);
+		expect(onRenamed).toHaveBeenCalledWith(moved.path);
 		vi.advanceTimersByTime(XLSX_REFRESH_DELAY_MS * 2);
 		expect(onRefresh).not.toHaveBeenCalled();
 	});
@@ -93,7 +96,7 @@ describe('watchXlsxFile', () => {
 
 	it('works without an onRenamed handler', () => {
 		const vault = fakeVault();
-		watchXlsxFile(vault as never, 'a.xlsx', { onRefresh: () => {} });
+		watchXlsxFile(vaultXlsxFiles({ vault } as never), 'a.xlsx', { onRefresh: () => {} });
 		expect(() => vault.emit('rename', file('b.xlsx'), 'a.xlsx')).not.toThrow();
 	});
 });

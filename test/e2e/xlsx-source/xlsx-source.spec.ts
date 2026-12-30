@@ -1,7 +1,7 @@
 import { test, expect } from '../common/test-base';
 import { buildXlsxFixtureBytes } from '../common/build-xlsx-fixture';
-import { readXlsxAsModel } from '../../../src/xlsxSource';
-import type { TableModelV2, WorkbookV3 } from '../../../src/model';
+import { readXlsxAsModel } from '../../../../rich-table/packages/xlsx/src/xlsxSource';
+import type { TableModelV2, WorkbookV3 } from '../../../../rich-table/packages/core/src/model';
 
 function asSingle(model: TableModelV2 | WorkbookV3): TableModelV2 {
 	if ('sheets' in model) throw new Error('expected a single-sheet model');
@@ -280,6 +280,10 @@ test.describe('xlsx-backed table', () => {
 		await block.deleteBinaryAndNotify(XLSX_PATH);
 		await expect(page.locator('.bt-error')).toBeVisible({ timeout: 3000 });
 		await expect(page.locator('.bt-error')).toContainText(XLSX_PATH);
+		// The block holds what the note says, not the table the file gave while it could be read: a source that fails leaves
+		// the note's own, with none of the file's columns, to be shown, saved and drawn again.
+		expect(await page.evaluate(() => ((window as unknown as { __btBlock: { model: { columns: unknown[] } | null } }).__btBlock.model?.columns ?? null)?.length),
+			'the block still holds the columns the file had').toBe(0);
 	});
 
 	test('drag-resizing the view persists viewWidth/viewHeight into the note', { tag: '@geometry' }, async ({ page, renderBlock }) => {

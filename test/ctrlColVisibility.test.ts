@@ -6,9 +6,9 @@
  * test/e2e/issues/ctrl-col-visibility/.
  */
 import { describe, it, expect } from 'vitest';
-import { CTRL_COL_BUTTONS_BY_SCENARIO, ctrlColButtonIcon, type CtrlColButtonId } from '../src/model';
+import { CTRL_COL_BUTTONS_BY_SCENARIO, ctrlColButtonIcon, type CtrlColButtonId } from '../../rich-table/packages/render/src/ctrlColButtons';
 import { DEFAULT_SETTINGS } from '../src/settings';
-import { ctrlColButtonLabel, ctrlColScenarioLabel } from '../src/i18n';
+import { ctrlColButtonLabel, ctrlColScenarioLabel } from '../../rich-table/packages/render/src/i18n';
 
 describe('CTRL_COL_BUTTONS_BY_SCENARIO', () => {
 	it("xlsxRef's own buttons (openExternal/detachXlsx) never appear in the other two scenarios — those callbacks only ever exist for an xlsx-backed table", () => {

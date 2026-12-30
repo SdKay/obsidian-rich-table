@@ -139,6 +139,18 @@ test('the picker closes when the pointer goes away, and the preview returns to t
 	expect(await activeKind(page)).toBe('content');
 });
 
+test('a picker still open when the block is rebuilt goes with it', async ({ page, renderBlock }) => {
+	const b = await renderBlock('');
+	await blankButton(page).hover();
+	await expect(page.locator('.bt-grid-picker')).toBeVisible();
+	// The picker is drawn on the page itself, outside the block, so only the block's own end can remove it. The pointer
+	// stays where it is, which is over the button of the rebuilt block too and would open a picker of its own there; so
+	// the button is made unreachable for the pointer first, which closes nothing.
+	await page.addStyleTag({ content: '.bt-template-btn { pointer-events: none !important; }' });
+	await b.reprocess();
+	await expect(page.locator('.bt-grid-picker')).toHaveCount(0);
+});
+
 test('choosing a size in the picker writes a table of that size into the note', async ({ page, renderBlock }) => {
 	await renderBlock('');
 	await blankButton(page).hover();
@@ -212,4 +224,30 @@ test('the query written when the tasks table is inserted is saved, and the table
 	await b.reprocess();
 	await expect(page.locator('td.bt-td', { hasText: 'write the report' })).toHaveCount(1);
 	await expect(page.locator('td.bt-td', { hasText: 'already done' })).toHaveCount(0);
+});
+
+// A workbook already holds other sheets, so what is chosen for an empty one goes onto that sheet and the rest are left as they are.
+const TWO_SHEETS_SECOND_EMPTY = ['---', 'version: 2', 'active_sheet: s_2', 'sheets:',
+	'  - { id: s_1, name: One, columns: [{ id: c_a, name: A }], rows: [{ id: r_1, cells: { c_a: kept } }] }',
+	'  - { id: s_2, name: Two, columns: [], rows: [] }', '---', ''].join('\n');
+const templateButton = (page: Page) => page.locator('.bt-template-btn[data-preview-key="demo"]');
+
+test('what is chosen for an empty sheet of a workbook goes onto that sheet, and the other sheets are kept', async ({ page, renderBlock }) => {
+	await renderBlock(TWO_SHEETS_SECOND_EMPTY);
+	await expect(buttons(page).first()).toBeVisible();
+	await templateButton(page).click();
+	await expect.poll(async () => await note(page)).toMatch(/s_2/);
+	await expect.poll(async () => (await note(page)).match(/id: s_\d/g)?.length ?? 0, { message: 'both sheets are still in the note' }).toBe(2);
+	const written = await note(page);
+	expect(written, 'the first sheet is as it was').toContain('kept');
+	expect(written, 'the second sheet has what was chosen: it has columns now').toMatch(/id: s_2[\s\S]*columns:[\s\S]*id: c_/);
+	expect(written.match(/```rich-table/g), 'still one block').toHaveLength(1);
+});
+
+test('what is chosen for a table that has lost every column is written whole, as for a block with nothing in it', async ({ page, renderBlock }) => {
+	await renderBlock('---\nversion: 2\ncolumns: []\nrows: []\n---\n');
+	await expect(buttons(page).first()).toBeVisible();
+	await templateButton(page).click();
+	await expect.poll(async () => await note(page), { message: 'the template was written' }).toMatch(/id: c_/);
+	expect(await note(page)).not.toContain('sheets:');
 });

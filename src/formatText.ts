@@ -1,4 +1,4 @@
-import { COLOR_MARK, type TextEdit } from './highlightText';
+import { COLOR_MARK, type TextEdit } from '@sdkxyx/rich-table-render/internal';
 
 export type FormatKind = 'bold' | 'italic' | 'strike' | 'code' | 'math' | 'comment';
 

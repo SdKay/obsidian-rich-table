@@ -1,7 +1,7 @@
-import { rowSpace } from './rowSpace';
-import { parseSource, readBlock } from './parser';
+import { rowSpace } from '@sdkxyx/rich-table-render/internal';
+import { parseSource, readBlock } from '@sdkxyx/rich-table-core/internal';
 import { columnLetterFromIndex, formatSheetQualifiedRef } from '@office-kit/xlsx/utils';
-import type { TableModelV2 } from './model';
+import type { TableModelV2 } from '@sdkxyx/rich-table-core/internal';
 import type { ExtractedLine, ExtractResult } from './richSearchApi';
 
 /**

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { buildTasksBlock, hasQuery } from '../src/tasks/taskBlock';
 import { DEFAULT_TASK_FIELDS, fieldById } from '../src/tasks/taskFields';
-import { serializeTable } from '../src/serializer';
-import { parseTable } from '../src/parser';
+import { serializeTable } from '../../rich-table/packages/core/src/serializer';
+import { parseTable } from '../../rich-table/packages/core/src/parser';
 
 describe('buildTasksBlock', () => {
 	it('shows the default fields in order, each column named for its field', () => {

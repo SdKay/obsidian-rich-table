@@ -5,7 +5,7 @@ import {
 	OpenXmlDecompressionBombError, OpenXmlIoError, OpenXmlNotImplementedError,
 	columnLetterFromIndex, formatSheetQualifiedRef,
 } from '@office-kit/xlsx/utils';
-import { cellValueToString } from './xlsxSource';
+import { cellValueToString } from '@sdkxyx/rich-table-xlsx';
 import type { ExtractedLine, ExtractResult } from './richSearchApi';
 
 /**

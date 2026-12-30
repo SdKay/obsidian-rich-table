@@ -4,7 +4,7 @@
  * The rows of a tasks table are found, not stored, so an op that names a row or a cell has nothing to act on.
  * The columns, the look of the table and the query itself are the table's own and stay editable.
  */
-import type { StructuralOpV2 } from '../operations';
+import type { StructuralOpV2 } from '@sdkxyx/rich-table-core/internal';
 import { fieldById } from './taskFields';
 
 /** Ops that act on columns or on the table as a whole, and mean the same without stored rows. */

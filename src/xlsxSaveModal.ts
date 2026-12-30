@@ -1,5 +1,5 @@
 import { App, FileSystemAdapter, Modal, Notice, Platform, Setting, TFile, normalizePath } from 'obsidian';
-import { t } from './i18n';
+import { t } from '@sdkxyx/rich-table-render/internal';
 import { FolderInputSuggest } from './folderInputSuggest';
 import { electronRemote } from './nodeBridge';
 

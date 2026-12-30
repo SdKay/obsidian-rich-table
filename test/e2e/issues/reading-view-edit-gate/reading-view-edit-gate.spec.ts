@@ -12,7 +12,8 @@ async function mountDetachedThenAttach(page: import('@playwright/test').Page, ho
 		const w = window as unknown as Record<string, any>;
 		const container = document.createElement('div');
 		const ctx = { getSectionInfo: () => null };
-		const block = new w.RichTableReal.TableBlock(container, w.__btSource, w.__btPlugin, w.__btNote, ctx, 'gate.md:1');
+		const note = w.RichTableReal.obsidianBlockNote(w.__btPlugin.app, w.__btNote, ctx, container);
+		const block = new w.RichTableReal.TableBlock(container, w.__btSource, w.__btPlugin, w.__btNote, note, 'gate.md:1');
 		block.load();
 		await new Promise(r => setTimeout(r, 300));
 		const host = document.createElement('div');

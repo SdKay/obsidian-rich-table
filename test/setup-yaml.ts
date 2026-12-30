@@ -1,4 +1,4 @@
 import { parseYaml, stringifyYaml } from 'obsidian';
-import { setYamlAdapter } from '../src/yamlAdapter';
+import { setYamlAdapter } from '../../rich-table/packages/core/src/yamlAdapter';
 
 setYamlAdapter({ parse: parseYaml, stringify: stringifyYaml });

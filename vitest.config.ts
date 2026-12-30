@@ -1,5 +1,6 @@
 import { defineConfig, configDefaults } from 'vitest/config';
 import fs from 'node:fs';
+import { PACKAGE_SOURCES } from './test/packageSources.mjs';
 
 export default defineConfig({
 	plugins: [
@@ -27,9 +28,10 @@ export default defineConfig({
 		exclude: [...configDefaults.exclude, 'test/e2e/**', 'test/perf/**/*.spec.ts'],
 	},
 	resolve: {
-		alias: {
+		alias: [
 			// Mock Obsidian with js-yaml so tests can run outside Obsidian
-			obsidian: new URL('./test/__mocks__/obsidian.ts', import.meta.url).pathname,
-		},
+			{ find: /^obsidian$/, replacement: new URL('./test/__mocks__/obsidian.ts', import.meta.url).pathname },
+			...Object.entries(PACKAGE_SOURCES).map(([name, file]) => ({ find: new RegExp(`^${name}$`), replacement: file })),
+		],
 	},
 });

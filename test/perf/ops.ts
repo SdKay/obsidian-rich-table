@@ -6,7 +6,7 @@
  * Operations are chosen so that none depends on an earlier one having been undone, which keeps every repetition valid
  * and independent of the table's features.
  */
-import type { TableOp, TableOpType } from '../../src/tableEdits';
+import type { TableOp, TableOpType } from '../../../rich-table/packages/render/src/tableEdits';
 
 /** The first row and column an operation may act on; the first rows are left alone, being where features sit. */
 const FIRST = 20;

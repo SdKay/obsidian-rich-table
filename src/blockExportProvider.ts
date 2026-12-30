@@ -1,13 +1,14 @@
 import type { App, Component } from 'obsidian';
+import { obsidianHost, scopeOf } from './obsidianHost';
 import type { BlockExportProvider, BlockExportRequest, BlockExportResult } from './blockExportApi';
-import type { ChoiceRegistry } from './choiceRegistry';
-import type { TableModelV2, WorkbookV3 } from './model';
-import { parseSource, readBlock } from './parser';
-import { renderTable } from './renderer';
-import { shellStyled, whenStylesReady } from './stylesReady';
+import type { ChoiceRegistry } from '@sdkxyx/rich-table-render/internal';
+import type { TableModelV2, WorkbookV3 } from '@sdkxyx/rich-table-core/internal';
+import { parseSource, readBlock } from '@sdkxyx/rich-table-core/internal';
+import { renderTable } from '@sdkxyx/rich-table-render/internal';
+import { shellStyled, whenStylesReady } from '@sdkxyx/rich-table-render/internal';
 import { exportSheetHtml, exportWorkbookHtml, STATIC_EXPORT_CSS, type ExportSheetInput } from './staticExport';
 import { EXPORT_BASE_CSS, EXPORT_PAGE_VARIABLES } from './staticExportCss.generated';
-import { CURRENT_TABLE_VERSION } from './tableVersion';
+import { CURRENT_TABLE_VERSION } from '@sdkxyx/rich-table-core/internal';
 
 /** Goes up whenever the markup or the stylesheet an export returns changes for the same block. */
 export const BLOCK_EXPORT_VERSION = 1;
@@ -69,7 +70,7 @@ async function exportBlock(host: BlockExportHost, request: BlockExportRequest): 
 		for (const sheet of sheetsOf(doc)) {
 			const el = screen.createDiv();
 			// A sheet with no column draws nothing, so it has no shell and is left out.
-			await renderTable(sheet.model, host.choiceRegistry, el, host.app, request.sourcePath, component);
+			await renderTable(sheet.model, host.choiceRegistry, el, obsidianHost(host.app), scopeOf(component), request.sourcePath);
 			const shell = el.querySelector<HTMLElement>('.bt-render-root-shell');
 			if (!shell) continue;
 			await styled(shell);

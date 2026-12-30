@@ -93,6 +93,8 @@ test.describe('revealing a hit in a block', () => {
 
 	test('a hit that is gone gives false and changes nothing', async ({ page, renderBlock }) => {
 		const block = await renderBlock(SMALL);
+		// The drawing marks itself settled two frames later; taken before that, the copy differs by that class alone.
+		await expect(page.locator('.bt-render-root-shell.bt-settled').first()).toBeAttached();
 		const before = await page.locator('.bt-render-root').first().innerHTML();
 		for (const anchor of [
 			cell({ rowId: 'r_404', colId: 'c_a' }), cell({ rowId: 'r_1', colId: 'c_404' }),

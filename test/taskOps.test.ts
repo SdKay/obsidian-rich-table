@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isTasksOp, tasksAccepts, withSort, currentSort, sortKeyOf, sortedQuery } from '../src/tasks/taskOps';
-import type { StructuralOpV2 } from '../src/operations';
+import type { StructuralOpV2 } from '../../rich-table/packages/core/src/operations';
 
 describe('isTasksOp', () => {
 	const op = (type: string) => ({ type } as unknown as StructuralOpV2);

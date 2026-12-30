@@ -256,7 +256,7 @@ test.describe('rich-table block in a note: the opened match is brighter (contrac
 			document.getElementById('root')!.replaceChildren();
 			const container = document.getElementById('root')!.createDiv();
 			const ctx = { getSectionInfo: () => ({ lineStart: 2, lineEnd: 8, text: '' }) };
-			const nested = new R.TableBlock(container, '---\nversion: 2\ncolumns:\n  - { id: c_a, name: Item }\nrows:\n  - { id: r_1, cells: { c_a: apple } }\n---\n', w.__btPlugin, w.__btNote, ctx, `${w.__btNote}:2:nested-x`);
+			const nested = new R.TableBlock(container, '---\nversion: 2\ncolumns:\n  - { id: c_a, name: Item }\nrows:\n  - { id: r_1, cells: { c_a: apple } }\n---\n', w.__btPlugin, w.__btNote, R.obsidianBlockNote(w.__btPlugin.app, w.__btNote, ctx, container), `${w.__btNote}:2:nested-x`);
 			nested.load();
 		});
 		await expect(page.locator('.bt-table-wrapper:not(#wrapper)')).toHaveCount(1);

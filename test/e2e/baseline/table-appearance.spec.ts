@@ -2,7 +2,7 @@ import { test, expect } from '../common/test-base';
 import { expectLinesPainted, frameProfile, cellInkCounts, probeLines, expectNoLeakThroughFrozenBlock } from '../common/appearance-probe';
 import { expectFrozenBlockInvariant, frozenBlockGeometry } from '../common/pixel-invariance';
 import { autoLayoutTable } from '../common/fixtures';
-import { BUILTIN_THEME_IDS } from '../../../src/themes';
+import { BUILTIN_THEME_IDS } from '../../../../rich-table/packages/render/src/themes';
 
 /**
  * BASELINE APPEARANCE SUITE — not tied to any one reported issue.

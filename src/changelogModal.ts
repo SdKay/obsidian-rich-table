@@ -1,6 +1,6 @@
 import { App, Modal } from 'obsidian';
 import { CHANGELOG } from './changelog/generated';
-import { t } from './i18n';
+import { t } from '@sdkxyx/rich-table-render/internal';
 
 /**
  * Whether an upgrade/downgrade just happened AND there's an actual prior

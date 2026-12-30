@@ -1,3 +1,4 @@
+/* Copied from @sdkxyx/rich-table-render by the build; change it there. */
 /* Rich Table plugin */
 
 /* Never zoomed: the multi-sheet status bar (a sibling of .bt-render-root)
@@ -789,7 +790,7 @@
  * tracks the user's global font-size/zoom setting the same way the strip's
  * own text (--font-ui-*, see .bt-sel-cell below) already does — a plain
  * fixed size was reported as visibly out of step with everything around it
- * once Obsidian's font size differs from the default (issue #3). */
+ * once Obsidian's font size differs from the default. */
 .bt-ctrl-btn svg { width: var(--font-ui-small); height: var(--font-ui-small); }
 .bt-ctrl-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .bt-ctrl-btn.is-locked { color: var(--text-warning, var(--color-orange)); }
@@ -818,7 +819,7 @@
 	justify-content: center;
 	/* Tracks Obsidian's own font-size/zoom setting instead of a fixed px —
 	 * a row-number/column-letter label that doesn't scale with anything
-	 * around it was reported as feeling too small (issue #3). */
+	 * around it was reported as feeling too small. */
 	font-size: var(--font-ui-smaller);
 	font-weight: var(--font-semibold);
 	color: var(--text-faint);
@@ -1293,8 +1294,7 @@
 	 * app while winning in isolation — the table stayed collapsed in the user's
 	 * vault, so every frozen-region line bug this switch is meant to fix was
 	 * still there, with the whole test suite green. (The harness now carries
-	 * Obsidian's competing rules for exactly this reason — see
-	 * test/e2e/common/obsidian-vars.css.) */
+	 * Obsidian's competing rules for exactly this reason.) */
 	border-collapse: separate !important;
 	border-spacing: 0 !important;
 	table-layout: auto; /* JS switches to fixed + sets inline width when any column has an explicit width */
@@ -1524,8 +1524,7 @@
  * The five CSS mitigations tried against the compositing theory (explicit top on
  * the corner cell, dropping the elevation shadow, will-change: transform,
  * transform: translateZ(0), isolation: isolate) all failed because all five
- * address paint ORDER, and none of the three real causes was about paint order.
- * See test/e2e/issues/freeze-merge-corruption for the reproduction. */
+ * address paint ORDER, and none of the three real causes was about paint order. */
 /* Everything else a frozen row/column needs — border suppression, opaque
  * background, the synthetic border/elevation box-shadow — is applied as an
  * INLINE style with 'important' priority directly in renderFreeze.ts, not as
@@ -2113,8 +2112,20 @@
 	overflow-y: auto;
 }
 
-.bt-cell-panel .bt-cp-style {
-	flex: none;
+/* The short message the default host (embed/defaultHost.ts) shows where the page has no notice of its own. */
+.bt-host-notice {
+	position: fixed;
+	bottom: var(--size-4-4);
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: var(--layer-popover);
+	padding: 6px 14px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-m);
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
 }
 
 .bt-cp-item {
@@ -3412,7 +3423,7 @@ mark.bt-search-hit.bt-search-hit.bt-search-hit.bt-search-hit-active {
  * (applyResolvedStyle, inline !important) paints on top of tbody's own
  * box-shadow — table cells paint after their row group under normal CSS
  * table-painting order — hiding the rule wherever the last row has a
- * background set (reported: github.com/SdKay/obsidian-rich-table/issues/8).
+ * background set.
  * Kept ALONGSIDE the tbody rule above, not instead of it: a rowspanned cell
  * reaching the last row has no <td> of its own in that row's <tr> (its cell
  * lives in the earlier row it started in), so this selector alone would

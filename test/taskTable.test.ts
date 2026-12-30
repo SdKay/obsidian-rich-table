@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseTable } from '../src/parser';
+import { parseTable } from '../../rich-table/packages/core/src/parser';
 import { scanTasks } from '../src/tasks/taskScan';
 import { buildTasksTable } from '../src/tasks/taskTable';
 

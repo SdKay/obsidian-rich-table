@@ -1,5 +1,5 @@
 import { test, expect } from '../../common/test-base';
-import { scrollableTable } from '../../common/fixtures';
+import { scrollableTable, tableSource } from '../../common/fixtures';
 
 // Cell editing end-to-end, through the real renderer.
 //
@@ -56,6 +56,21 @@ test.describe('cell-edit-lifecycle', () => {
 			.not.toContain('never committed');
 	});
 
+	// The setting reaches the table through the block, which reads it when a click happens, not when it is drawn. With it
+	// on, Ctrl+click on a cell opens the style panel; with it off that gesture is the double click's and Ctrl+click is not.
+	test('the single-click-edit setting, as the block reads it, decides what Ctrl+click on a cell does', async ({ page, renderBlock }) => {
+		await renderBlock(tableSource({ widths: [80, 80], rows: [{ 0: 'a1', 1: 'b1' }] }), { settings: { singleClickEdit: true } });
+		await page.locator('[data-row="1"][data-col="0"]').click({ modifiers: ['Control'] });
+		await expect(page.locator('.bt-cp-item').first()).toBeVisible();
+	});
+
+	test('with the single-click-edit setting off, Ctrl+click on a cell does not open the style panel', async ({ page, renderBlock }) => {
+		await renderBlock(tableSource({ widths: [80, 80], rows: [{ 0: 'a1', 1: 'b1' }] }), { settings: { singleClickEdit: false } });
+		await page.locator('[data-row="1"][data-col="0"]').click({ modifiers: ['Control'] });
+		await page.waitForTimeout(400); // the classic delay is 200 ms; a panel would have opened by now
+		await expect(page.locator('.bt-cp-item')).toHaveCount(0);
+	});
+
 	test('a genuine blur still saves', async ({ page, renderFull }) => {
 		// The mirror of the case above: the guard must reject only removal-driven
 		// blurs, not real ones. Without this, "never save on blur" would pass the
@@ -67,6 +82,15 @@ test.describe('cell-edit-lifecycle', () => {
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 		await expect.poll(async () => JSON.stringify(await ops(page))).toContain('click away');
 	});
+	// Link completion is the host's: with it, a typed `[` is answered with its closing bracket.
+	test('the editor of a text cell offers the host\'s link completion', async ({ page, renderFull }) => {
+		await renderFull(SOURCE);
+		await startEditing(page);
+		await page.keyboard.press('Control+a');
+		await page.keyboard.type('[');
+		expect(await page.locator(`${CELL} .bt-cell-editor`).textContent()).toBe('[]');
+	});
+
 	// The note editor can't be built in the harness (no embedRegistry), which is
 	// exactly the "Obsidian changed its internals" case: the built-in editor must
 	// take over, with the column width untouched by the failed attempt.

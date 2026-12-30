@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseSource, readBlock } from '../src/parser';
+import { parseSource, readBlock } from '../../rich-table/packages/core/src/parser';
 import { extractBlock } from '../src/blockExtract';
 
 const BODY = 'version: 2\ncolumns:\n  - { id: c_a, name: A }\nrows:\n  - { id: r_a, cells: { c_a: "1" } }\n';

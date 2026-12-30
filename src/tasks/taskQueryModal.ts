@@ -3,7 +3,7 @@
  * on; closing the dialog any other way changes nothing.
  */
 import { App, Modal, Setting } from 'obsidian';
-import { t } from '../i18n';
+import { t } from '@sdkxyx/rich-table-render/internal';
 
 export class TaskQueryModal extends Modal {
 	private text: string;

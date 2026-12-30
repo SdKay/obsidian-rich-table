@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal, Notice, TFile } from 'obsidian';
-import { t } from './i18n';
+import { t } from '@sdkxyx/rich-table-render/internal';
 
 /**
  * Fuzzy file picker scoped to `.xlsx` files already in the vault — the entry

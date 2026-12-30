@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '../../common/test-base';
-import { CTRL_COL_BUTTONS_BY_SCENARIO } from '../../../../src/model';
+import { CTRL_COL_BUTTONS_BY_SCENARIO } from '../../../../../rich-table/packages/render/src/ctrlColButtons';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHELL = path.join(__dirname, '../../common/shell.html');

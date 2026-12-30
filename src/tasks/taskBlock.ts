@@ -1,8 +1,8 @@
 /**
  * The block a new tasks table starts as: no query yet, and the default columns. Pure, like buildBlankTable.
  */
-import type { TableModelV2 } from '../model';
-import { genId } from '../idGen';
+import type { TableModelV2 } from '@sdkxyx/rich-table-core/internal';
+import { genId } from '@sdkxyx/rich-table-core/internal';
 import { DEFAULT_TASK_FIELDS, fieldById } from './taskFields';
 
 /** A new tasks table starts without a query: the user writes one when it is inserted. `labelOf` names the columns. */

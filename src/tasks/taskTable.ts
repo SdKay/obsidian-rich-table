@@ -2,7 +2,7 @@
  * A tasks table's displayed model: the saved block (query, columns) plus the tasks the query finds.
  * Pure. The result is what the ordinary renderer draws; nothing here is written back.
  */
-import type { ColumnDefV2, MergeRangeV2, RowDefV2, StyleRuleV2, TableModelV2 } from '../model';
+import type { ColumnDefV2, MergeRangeV2, RowDefV2, StyleRuleV2, TableModelV2 } from '@sdkxyx/rich-table-core/internal';
 import { fieldText, fieldById } from './taskFields';
 import { currentSort } from './taskOps';
 import { parseTaskQuery, type QueryError } from './taskQuery';

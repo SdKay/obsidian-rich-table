@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { parse as parseDoc, stringify as stringifyDoc } from 'yaml';
-import { setYamlAdapter } from '../src/yamlAdapter';
+import { setYamlAdapter } from '../../rich-table/packages/core/src/yamlAdapter';
 import { parseYaml, stringifyYaml } from 'obsidian';
 import { extractBlock, isBlockAnchor, BLOCK_EXTRACT_VERSION, BLOCK_LANGUAGES } from '../src/blockExtract';
 

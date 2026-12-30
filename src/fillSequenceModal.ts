@@ -1,6 +1,6 @@
 import { App, Modal, Notice, Setting } from 'obsidian';
-import { t, fmt } from './i18n';
-import { buildSequence, validateFill, DEFAULT_FILL, type FillKind, type FillSpec } from './sequenceFill';
+import { t, fmt } from '@sdkxyx/rich-table-render/internal';
+import { buildSequence, validateFill, DEFAULT_FILL, type FillKind, type FillSpec } from '@sdkxyx/rich-table-render/internal';
 
 const KINDS: { kind: FillKind; label: 'fillKindNumber' | 'fillKindCircled' | 'fillKindRoman' | 'fillKindDate' }[] = [
 	{ kind: 'number', label: 'fillKindNumber' },

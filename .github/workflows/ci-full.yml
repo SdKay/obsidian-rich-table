@@ -23,10 +23,18 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
-      # The build also regenerates what the tests read (themes, templates, the export stylesheet).
+      # The tests read the packages from their sources (test/packageSources.mjs): those of the version installed.
+      - name: Fetch the sources of the rich-table packages
+        run: |
+          VERSION=$(node -p "require('./node_modules/@sdkxyx/rich-table-core/package.json').version")
+          git clone --depth 1 --branch "v$VERSION" https://github.com/SdKay/rich-table ../rich-table
+          npm ci --prefix ../rich-table
+      # The build also regenerates what the tests read (the stylesheet, the export stylesheet).
       - run: npm run build
       - run: npm run changelog:check
+      # The steps below run even when the one above failed, so a run reports every failure at once.
       - run: npm test
+        if: ${{ !cancelled() }}
 
   e2e:
     name: Browser tests
@@ -39,6 +47,12 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
+      # The tests read the packages from their sources (test/packageSources.mjs): those of the version installed.
+      - name: Fetch the sources of the rich-table packages
+        run: |
+          VERSION=$(node -p "require('./node_modules/@sdkxyx/rich-table-core/package.json').version")
+          git clone --depth 1 --branch "v$VERSION" https://github.com/SdKay/rich-table ../rich-table
+          npm ci --prefix ../rich-table
       - run: npx playwright install --with-deps chromium
       # Two workers: this is a check that has to be steady, not the fastest one. The suite is not made to run flat out
       # (see CLAUDE.md), and a timeout from a starved runner is not a finding.

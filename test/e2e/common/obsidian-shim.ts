@@ -120,10 +120,17 @@ export class MarkdownRenderChild extends Component {
 /** A `[[target|label]]` becomes the link and a `$formula$` the math span Obsidian draws for them; the rest stays text. */
 function appendWithLinks(p: HTMLElement, text: string): void {
 	let at = 0;
-	for (const m of text.matchAll(/\$(?!\s)([^$\n]*[^$\s\\])\$|\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g)) {
+	for (const m of text.matchAll(/\$(?!\s)([^$\n]*[^$\s\\])\$|\[\[([^\]|]+)(?:\|([^\]]*))?\]\]|\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g)) {
 		if (m.index > at) appendLines(p, text.slice(at, m.index));
 		at = m.index + m[0].length;
 		if (m[1] !== undefined) { p.createSpan({ cls: 'math math-inline is-loaded', text: m[1] }); continue; }
+		if (m[5] !== undefined) {
+			// A web link, as Obsidian draws it: the page itself never navigates to it.
+			const a = p.createEl('a', { cls: 'external-link', text: m[4]! });
+			a.setAttribute('href', m[5]);
+			a.addEventListener('click', e => e.preventDefault());
+			continue;
+		}
 		const a = p.createEl('a', { cls: 'internal-link', text: m[3] ?? m[2]! });
 		a.setAttribute('data-href', m[2]!);
 		a.setAttribute('href', m[2]!);
@@ -646,10 +653,22 @@ export class FakeVault extends FakeEvents {
 		if (!buf) throw new Error(`FakeVault.readBinary: no binary file at ${file.path}`);
 		return buf;
 	}
+	/** How many times a note was rewritten, for a test that counts writes. */
+	processCalls = 0;
+	/** A test can make a write take time, as a real vault's does (it reads the file and writes it back): milliseconds before the change is applied. */
+	processDelayMs = 0;
+	/** And the time after the change is applied and before the call returns: the note already shows the change, the caller does not know yet. */
+	processSettleDelayMs = 0;
+	/** A test can make the next write fail, as a vault's does when the file is locked or gone. */
+	failNextProcess = false;
 	/** Matches the real signature: the callback receives current content and returns the new content. */
 	async process(file: TFile, fn: (data: string) => string): Promise<string> {
+		this.processCalls++;
+		if (this.processDelayMs > 0) await new Promise<void>(res => window.setTimeout(res, this.processDelayMs));
+		if (this.failNextProcess) { this.failNextProcess = false; throw new Error('FakeVault.process: the write failed'); }
 		const next = fn(this.files.get(file.path) ?? '');
 		this.files.set(file.path, next);
+		if (this.processSettleDelayMs > 0) await new Promise<void>(res => window.setTimeout(res, this.processSettleDelayMs));
 		return next;
 	}
 	/** Backs tableBlock.ts's captureSnapshot save-png path AND the xlsx-export

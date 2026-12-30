@@ -181,7 +181,7 @@ export const test = base.extend<{
 	 *  why a byte array, not ArrayBuffer/Uint8Array. */
 	/** Mounts the real XlsxFileViewer on an in-memory vault holding `files` (path → bytes) and opens `open`. */
 	renderXlsxFile: (files: Record<string, number[]>, open: string, opts?: { searchHost?: FakeSearchHost; pendingReveal?: unknown; initialQuery?: { query: string; caseSensitive?: boolean; wholeWord?: boolean } }) => Promise<RenderXlsxFileResult>;
-	renderBlock: (blockSource: string, opts?: { fenceIndent?: string; tasksFrom?: Record<string, string>; binaryFiles?: Record<string, number[]>; sourcePath?: string; settings?: Record<string, unknown>; searchHost?: FakeSearchHost; initialQuery?: { query: string; caseSensitive?: boolean; wholeWord?: boolean } }) => Promise<RenderBlockResult>;
+	renderBlock: (blockSource: string, opts?: { fenceIndent?: string; cacheKeySuffix?: string; tasksFrom?: Record<string, string>; binaryFiles?: Record<string, number[]>; sourcePath?: string; settings?: Record<string, unknown>; searchHost?: FakeSearchHost; initialQuery?: { query: string; caseSensitive?: boolean; wholeWord?: boolean } }) => Promise<RenderBlockResult>;
 }>({
 	renderReal: async ({ page }, use) => {
 		await page.addInitScript({ path: POLYFILL });
@@ -279,7 +279,7 @@ export const test = base.extend<{
 					canAny: (types) => types.some(can),
 					run: (op) => { if (can(op.type)) window.__btOps.push(op); },
 				};
-				await R.renderTable(active, () => registry, root, {}, 'test.md', component, {
+				await R.renderTable(active, () => registry, root, R.shimHost(), R.shimScope(component), 'test.md', {
 					edits,
 					cacheKey: cacheKey ?? 'test-cache-key', // needed by the cross-rebuild handoffs
 					getSingleClickEdit: () => !!singleClickEdit,
@@ -432,11 +432,11 @@ export const test = base.extend<{
 		await page.addInitScript({ path: POLYFILL });
 		await page.addInitScript({ path: FAKE_SEARCH_HOST });
 
-		const helper = async (blockSource: string, opts?: { tasksFrom?: Record<string, string>; binaryFiles?: Record<string, number[]>; sourcePath?: string; settings?: Record<string, unknown>; searchHost?: FakeSearchHost; initialQuery?: { query: string; caseSensitive?: boolean; wholeWord?: boolean } }): Promise<RenderBlockResult> => {
+		const helper = async (blockSource: string, opts?: { cacheKeySuffix?: string; tasksFrom?: Record<string, string>; binaryFiles?: Record<string, number[]>; sourcePath?: string; settings?: Record<string, unknown>; searchHost?: FakeSearchHost; initialQuery?: { query: string; caseSensitive?: boolean; wholeWord?: boolean } }): Promise<RenderBlockResult> => {
 			await page.goto(`file://${SHELL}`);
 			await page.addScriptTag({ path: BUNDLE });
 
-			await page.evaluate(({ src, fenceIndent, tasksFrom, binaryFiles, sourcePath, settings, searchHost, initialQuery }) => {
+			await page.evaluate(({ src, fenceIndent, cacheKeySuffix, tasksFrom, binaryFiles, sourcePath, settings, searchHost, initialQuery }) => {
 				const R = window.RichTableReal;
 				const NOTE = sourcePath ?? 'note.md';
 				// A fence under a list item: its line and every content line carry the indent, as in the note.
@@ -505,13 +505,13 @@ export const test = base.extend<{
 					const inner = lines.slice(lineStart + 1, lineEnd).join('\n') + '\n';
 					// Reading view answers null until a section is attached to the page; a test can switch that on.
 					const ctx = { getSectionInfo: () => (w.__btSectionNull ? null : { ...findBlockRange(vault.files.get(NOTE) ?? ''), ...(fenceLineOverride === undefined ? {} : { lineStart: fenceLineOverride }), text: vault.files.get(NOTE) ?? '' }) };
-					const block = new R.TableBlock(container, inner, w.__btPlugin, NOTE, ctx, `${NOTE}:${lineStart}`);
+					const block = new R.TableBlock(container, inner, w.__btPlugin, NOTE, R.obsidianBlockNote(w.__btPlugin.app, NOTE, ctx, container), `${NOTE}:${lineStart}${cacheKeySuffix}`);
 					w.__btBlock = block;
 					block.load();
 					return container;
 				};
 				w.__btMount();
-			}, { src: blockSource, fenceIndent: opts?.fenceIndent ?? '', tasksFrom: opts?.tasksFrom, binaryFiles: opts?.binaryFiles, sourcePath: opts?.sourcePath, settings: opts?.settings, searchHost: opts?.searchHost, initialQuery: opts?.initialQuery });
+			}, { src: blockSource, fenceIndent: opts?.fenceIndent ?? '', cacheKeySuffix: opts?.cacheKeySuffix ?? '', tasksFrom: opts?.tasksFrom, binaryFiles: opts?.binaryFiles, sourcePath: opts?.sourcePath, settings: opts?.settings, searchHost: opts?.searchHost, initialQuery: opts?.initialQuery });
 
 			// The first paint is async (a cell at a time), so wait for any outcome — a rendered table, the error banner
 			// render() falls back to (an xlsx-backed block whose file can't be read), a tasks table's request for

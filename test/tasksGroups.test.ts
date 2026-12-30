@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { parseTable } from '../src/parser';
-import { serializeTable } from '../src/serializer';
-import { applyStructuralOpV2 } from '../src/operations';
+import { parseTable } from '../../rich-table/packages/core/src/parser';
+import { serializeTable } from '../../rich-table/packages/core/src/serializer';
+import { applyStructuralOpV2 } from '../../rich-table/packages/core/src/operations';
 import { tasksAccepts } from '../src/tasks/taskOps';
 
 // A tasks table can draw a heading row before each `group by` group. It is a choice of the table, saved with the query.

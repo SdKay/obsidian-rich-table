@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { buildBlankTable } from '../src/blankTable';
-import { planMarkdownTableConversion } from '../src/convertMarkdownTable';
-import { displayTheme, resolveDefaultTheme } from '../src/themes';
+import { buildBlankTable } from '../../rich-table/packages/editor/src/blankTable';
+import { planMarkdownTableConversion } from '../../rich-table/packages/editor/src/convertMarkdownTable';
+import { displayTheme, resolveDefaultTheme } from '../../rich-table/packages/render/src/themes';
 import { DEFAULT_SETTINGS } from '../src/settings';
-import { parseTable } from '../src/parser';
-import { serializeTable } from '../src/serializer';
+import { parseTable } from '../../rich-table/packages/core/src/parser';
+import { serializeTable } from '../../rich-table/packages/core/src/serializer';
 
 const TABLE = ['| A | B |', '| --- | --- |', '| 1 | 2 |'];
 

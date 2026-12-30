@@ -8,34 +8,48 @@ Obsidian plugin: a `rich-table` fenced code block rendered as an interactive tab
 npm run dev            # watch mode
 npm run build          # generate meta → tsc → eslint → minified main.js
 npm run lint           # ESLint (obsidianmd recommended rules)
-npm test               # vitest (parser / serializer / reducers / pure layout logic)
+npm test               # vitest (the plugin's own logic; the packages test theirs)
 npm run test:e2e       # playwright, real renderer in a browser, at dpr 1 and 1.5
 npm run verify:ci      # what CI does: clean install, build, changelog check, tests — run before releasing
 ```
 
 After code changes run `npm run build`, then copy `main.js manifest.json styles.css` into `<vault>/.obsidian/plugins/rich-table/` and reload the plugin. Keep the vault path in your personal global config, not here.
 
+## Packages
+
+The renderer, the format and the editing layer are not in this repository. They are the packages in `../rich-table`
+(`@sdkxyx/rich-table-core`, `-render`, `-editor`, `-xlsx`), and this plugin is one of their hosts. Change behaviour of a
+table there; change only what is Obsidian's here.
+
+- The build uses the published packages, pinned to an exact version (their `./internal` entries may change with it).
+  The unit, e2e and perf tests read the sources instead, so `../rich-table` must be beside this repository, at the tag
+  `v<that version>`, with `npm ci` run in it; `ci-full` clones it so.
+- To try an unpublished package change here: `npm install --no-save ../rich-table/packages/<name>` after building it.
+- Whatever the plugin needs of a package goes through its public entry or `./internal`; add the export there.
+- The bundle sets `preserveSymlinks`, so a shared dependency is not carried twice. Unit, e2e and perf tests alias the
+  packages to their sources (`test/packageSources.mjs`), so a test that reaches into a source file and the plugin code
+  get the same module.
+- `styles.css` is copied from the render package by the build: never edit it here.
+
 ## Architecture
 
 ```
-code block → TableBlock (tableBlock.ts) → parseTable (parser.ts) → TableModelV2 (model.ts) → renderTable (renderer.ts)
-UI interaction → StructuralOpV2 (operations.ts) → TableBlock.handleStructuralOp → applyStructuralOpV2 (pure reducer)
-               → serializeTable → vault.process()   (batched per tick, writes sequenced through a promise chain)
+code block → TableBlock (tableBlock.ts) → BlockController (editor package) → renderTable (render package)
+UI interaction → StructuralOpV2 → BlockController → applyStructuralOpV2 (core) → serializeTable → vault.process()
 ```
 
-- `renderer.ts` never touches the filesystem; it only emits ops. New behaviour belongs in a reducer op or a pure module first, DOM second.
-- Large behaviours are split into `render*.ts` siblings; pure decision logic lives apart from DOM code (`cellNav.ts`, `reorderPlan.ts`, `renderFreezePlan.ts`, `selectorLayout.ts`) so it can be unit-tested. Prefer that split for new features.
-- Tables are ID-based (`r_…`, `c_…`); styles and merges address IDs, never positions. Style targets are parsed in `styleTarget.ts`.
-- The block is YAML; the `---` lines around it are optional on read (`blockYaml`, `readBlock` in `parser.ts`) and still written. The pre-1.0 pipe-table format is no longer read: such a block is shown as its source and never written.
-- A block whose rows come from elsewhere (an `.xlsx` file, a task query) has a `BlockSource` (`blockSource.ts`) that loads it, says what it accepts and routes its ops; `TableBlock` never tests which kind it is. A new kind is one source module plus one entry in `sourceKinds`. Its rules are applied in `queueOp`, which every op passes, not only in the buttons.
-- Every write-back rebuilds the table in a fresh container. State that must survive a rebuild (hover, in-progress edit, selection) goes through a `cacheKey`-keyed handoff module (`render*Handoff.ts`), and `injectLiveSnapshot` keeps the old look in place while the new render completes. You cannot reach the previous instance's DOM from the new one.
-
-## Core and command-line tool
-
-- `src/core.ts` is the Obsidian-free surface (`parse`, `serialize`, `applyOp`, `editBlock`, `findBlocks`) shared by the plugin's own modules and by the bundled CLI (`src/cli.ts` → `skills/obsidian-rich-table/scripts/rich-table.cjs`, rebuilt by `npm run build`). Keep everything it imports free of `import … from 'obsidian'`.
-- YAML goes through `src/yamlAdapter.ts`. The plugin installs Obsidian's own `parseYaml`/`stringifyYaml` in `onload`; the CLI installs the `yaml` package with the `core` schema, because a default YAML parser turns `2026-07-17` into a timestamp and rewrites every date cell. Parsing or serializing before an adapter is installed throws.
-- A new `StructuralOpV2` variant must also be listed in `STRUCTURAL_OP_TYPE_MAP` (`operations.ts`); `tsc` fails otherwise. A new field that names a row or column id must be added to `ROW_FIELDS`/`COL_FIELDS` in `opCheck.ts`, or the CLI will not check it.
-- The committed `rich-table.cjs` is a build output that agents run directly; commit it with the source change that alters it.
+- What is here: the Obsidian host (`obsidianHost.ts`, `obsidianBlockNote.ts`, menus, modals, the native cell editor),
+  the settings, the `.xlsx` file view and Rich Search, the tasks engine (`src/tasks`, the only other kind of source),
+  export and snapshot, and the agent skill's command-line tool (`src/cli.ts`).
+- `renderer.ts` never touches the filesystem; it only emits ops. New behaviour belongs in a reducer op or a pure module
+  first, DOM second.
+- Tables are ID-based (`r_…`, `c_…`); styles and merges address IDs, never positions.
+- A block whose rows come from elsewhere has a `BlockSource`; `TableBlock` never tests which kind it is. The `.xlsx`
+  kind is the xlsx package over `xlsxVaultFiles.ts`; the tasks kind is `src/tasks/tasksBlockSource.ts`.
+- Every write-back rebuilds the table in a fresh container. State that must survive a rebuild goes through a
+  `cacheKey`-keyed handoff module (`render*Handoff.ts`); `injectSaved` keeps the old look in place while the new render
+  completes. You cannot reach the previous instance's DOM from the new one.
+- The committed `rich-table.cjs` is a build output that agents run directly; commit it with whatever changes it.
 
 ## Layout and interaction invariants
 
@@ -51,7 +65,7 @@ UI interaction → StructuralOpV2 (operations.ts) → TableBlock.handleStructura
 
 ## `.xlsx` file view and Rich Search
 
-- **The `.xlsx` tab is read-only, by decision.** Its value is browsing and search; write-back is out of scope until it is wanted. It does not go through `TableBlock`; the two share only `xlsxFileWatch.ts` and `settleRenderedTables`, so a new post-attach fix goes into the latter, not into one caller.
+- **The `.xlsx` tab is read-only, by decision.** Its value is browsing and search; write-back is out of scope until it is wanted. It does not go through `TableBlock`; the two share only the xlsx package's `watchXlsxFile` and `settleRenderedTables`, so a new post-attach fix goes into the latter, not into one caller.
 - **Extension ownership uses Obsidian internals** (`viewRegistry.unregisterExtensions`/`unregisterView`), read from the source and not measured. If they are missing the setting falls back to "reload to finish".
 - **`richSearchApi.ts` is a verbatim copy of the Rich Search contract.** Change the contract first, then every copy. Changing what `xlsxExtract.ts` or `blockExtract.ts` returns means bumping the matching version constant. Both readers stay free of `obsidian` imports (a test enforces it).
 - **Search marks are transient and never written** to the file or the note. Their lifetime, colour and which one is "opened" (brighter) are decided by the Rich Search panel; every view that marks follows it through the one `SearchPanelFollower`. Mark text as it is shown, not from the raw value.
@@ -70,23 +84,20 @@ A block is user content in people's notes; breaking it is data loss.
 - Prefer a discriminated-union extension (scalar vs object) over pre-generalizing a field.
 - **Any change to the code block's fields (add, remove, rename, or change what a field means) must update the skill in `skills/obsidian-rich-table/` in the same commit.** It is the agent-facing format reference; a stale one makes agents write blocks the plugin misreads. Core fields live in `SKILL.md`; the rest are in `references/` (formulas, display fields, workbook/xlsx, style targets, cell content, examples, themes). Update the field's section, the examples that use it, and the style-target reference if targets changed, and keep the index table in `SKILL.md` in step when a field moves or is added. Pure UI changes that leave the block untouched do not need it.
 
-## Themes and styles
+## Themes, styles and languages
 
-- A theme is `src/themes/*.css` with an `@theme-label-en` comment (plus optional `@theme-label-<lang>`); it is auto-discovered. Never edit `src/themes/generated.ts` or `src/templates/generated.ts`; they are produced by the build.
-- Theme CSS may set custom properties and non-layout visuals only; layout properties live in `styles.css`. A layout-affecting property in a theme is a bug, and a baseline test asserts the scroll container stays scrollable.
-- A user's explicit per-cell style always wins over a theme, enforced once in `applyResolvedStyle` (inline `!important`), not by themes avoiding `!important`.
-- Obsidian styles markdown tables with specificity our single-class rules can lose to (`.markdown-rendered table`, `div` padding rules). When a rule must hold, double the class and cover it with a test that injects a hostile host rule.
-- `styles.css` ends with an auto-generated themes block; add rules above its marker.
+Themes (`src/themes/*.css`), `styles.css`, the UI dictionaries (`src/i18n/<lang>.ts`, typed against `en.ts`) and the
+starter templates live in the packages (render; templates in editor). Their rules there:
 
-## Languages
-
-- UI strings live in `src/i18n/<lang>.ts`, typed `Dict` against `en.ts` (the source of truth), so a missing key fails `tsc`. Read them with `t()`/`fmt()`; never branch on the language in feature code. Sentences with variable parts are `{placeholder}` templates in each dictionary, not code.
-- Add a language: one `src/i18n/<code>.ts` and one line in `DICTS` (`src/i18n/index.ts`). Templates (`src/templates/<id>-<lang>.yaml`) and theme labels (`@theme-label-<lang>`) are optional per language and fall back to English.
-- Any new `en.ts` key needs a value in every language file in the same commit.
+- Theme CSS may set custom properties and non-layout visuals only; layout properties live in `styles.css`.
+- A user's explicit per-cell style always wins over a theme, enforced once in `applyResolvedStyle`.
+- Obsidian styles markdown tables with specificity our single-class rules can lose to; when a rule must hold, double
+  the class and cover it with a test here that injects a hostile host rule.
+- Read UI strings with `t()`/`fmt()`, never branch on the language; a new `en.ts` key needs a value in every language.
 
 ## Testing
 
-- `test/*.test.ts` (vitest) for pure logic; `test/e2e` (Playwright) for behaviour. Run e2e serially (`--workers=1`) and in batches; the full suite can exhaust memory otherwise.
+- `test/*.test.ts` (vitest) for the plugin's pure logic (package logic is tested in `../rich-table`); `test/e2e` (Playwright) for behaviour. Run e2e serially (`--workers=1`) and in batches; the full suite can exhaust memory otherwise.
 - Every e2e test runs at dpr 1; one tagged `{ tag: '@geometry' }` also runs at dpr 1.5. Tag any test that asserts a size, position, scroll offset, inline width or pixels, whether it reads it directly or through a helper; an untagged one loses the fractional-scaling check without a warning.
 - Three fixtures, smallest that works: `renderReal` (real merge/style resolution), `renderFull` (real `renderTable`, ops land in `window.__btOps`), `renderBlock` (real `tableBlock`, writes a note; call `reprocess()` to simulate Obsidian's rebuild).
 - `common/obsidian-shim.ts` stands in for Obsidian; keep it faithful where layout, event timing or `Component` lifecycle matter. `common/obsidian-vars.css` carries Obsidian's competing table declarations so a rule that cannot win the cascade fails here, not in a vault.
@@ -132,6 +143,7 @@ A block is user content in people's notes; breaking it is data loss.
 
 - **Evaluate requests before building them.** Is the need met more simply? Does it fit the ID model, the reducer pattern and the write-back cycle? Is it breaking for existing notes (version bump)? Does it match how Excel/Notion users expect it to behave? Raise concerns before implementing.
 - **Fix the pattern, not the instance.** When a bug shows a cross-cutting invariant enforced by convention, enforce it in the shared code path rather than patching each variant.
+- **Solve for the package, not the host in front of you.** The goal is a standalone package that any platform can adopt. A problem met while integrating a host (Obsidian, VS Code, a Hexo site, a plain page) is first a question about the package's contract: does the package lack an entry point, a default, a documented variable list or a guard that every host would need? If so, put it in the package once. Only what truly differs per platform stays in the host adapter. A per-host patch (a copied stylesheet, a private regex for finding blocks, a hand-written mount function) is a sign that the package is missing something; say so and name where it belongs, rather than shipping the patch.
 - **Refactor when the architecture is in the way.** While fixing a bug or adding a feature, if the structure is unsound and there is a clearer alternative that lowers complexity, improves performance or makes it more robust, do it, unless it has a serious side effect (much more code, clearly slower, or less robust).
 - **Derive edge cases fully.** When a feature has a symmetry or invertibility property, derive every case from it instead of defaulting to "drop it", and check against a concrete example from the user.
 - **Diagnose with evidence.** After two failed fixes for timing or event-order bugs, stop theorising and add temporary logging; do not stack unverified fixes on unverified fixes.
@@ -149,6 +161,9 @@ A block is user content in people's notes; breaking it is data loss.
 ## Releasing
 
 Tag-driven; the `Release` workflow builds and publishes on any pushed tag.
+
+The packages are published first (core → render → editor → xlsx), tagged `v<version>` in their repository, and the
+plugin moved to that exact version, before a plugin release.
 
 1. Clean tree on `master`, then `npm run verify:ci`.
 2. `npm version <x.y.z>`. One command bumps `manifest.json`, `package.json`, `package-lock.json` and `versions.json`, regenerates `src/changelog/generated.ts`, commits `chore: release x.y.z` and creates the tag (no `v` prefix).

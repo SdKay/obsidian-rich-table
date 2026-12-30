@@ -1,42 +1,12 @@
 /**
- * The columns a tasks table can show, and the text each one puts in a cell. Pure: no Obsidian, no DOM.
+ * The text each column of a tasks table puts in a cell. The columns themselves are the format's, so they come from the
+ * core package. Pure: no Obsidian, no DOM.
  */
 import type { ParsedTask } from './taskParse';
 import type { LocatedTask } from './taskRun';
-import type { SortKey } from './taskQuery';
 
-export interface TaskField {
-	id: string;
-	/** The column name a new column of this field starts with. */
-	label: string;
-	/** The Tasks sort line this field's column sorts by; absent when Tasks has none for it. */
-	sort?: SortKey;
-	/** Text reads from the left; a mark or a date sits in the middle, the table's default. */
-	align?: 'left';
-}
-
-/** In the order they are offered. */
-export const TASK_FIELDS: readonly TaskField[] = [
-	{ id: 'status', label: 'Status', sort: 'status' },
-	{ id: 'body', label: 'Task', sort: 'description', align: 'left' },
-	{ id: 'due', label: 'Due', sort: 'due' },
-	{ id: 'scheduled', label: 'Scheduled', sort: 'scheduled' },
-	{ id: 'start', label: 'Start', sort: 'start' },
-	{ id: 'created', label: 'Created', sort: 'created' },
-	{ id: 'done', label: 'Done', sort: 'done' },
-	{ id: 'priority', label: 'Priority', sort: 'priority' },
-	{ id: 'tags', label: 'Tags', sort: 'tag', align: 'left' },
-	{ id: 'recurrence', label: 'Repeats', align: 'left' },
-	{ id: 'file', label: 'File', sort: 'filename', align: 'left' },
-	{ id: 'path', label: 'Path', sort: 'path', align: 'left' },
-	{ id: 'heading', label: 'Heading', sort: 'heading', align: 'left' },
-	{ id: 'description', label: 'Description', sort: 'description', align: 'left' },
-];
-
-/** The columns a new tasks table starts with. */
-export const DEFAULT_TASK_FIELDS: readonly string[] = ['status', 'body', 'due', 'priority', 'tags', 'file'];
-
-export const fieldById = (id: string): TaskField | undefined => TASK_FIELDS.find(f => f.id === id);
+export { TASK_FIELDS, DEFAULT_TASK_FIELDS, fieldById } from '@sdkxyx/rich-table-core/internal';
+export type { TaskField } from '@sdkxyx/rich-table-core/internal';
 
 const STATUS_MARK: Record<string, string> = {
 	TODO: '☐', IN_PROGRESS: '◐', ON_HOLD: '⏸', DONE: '☑', CANCELLED: '☒', NON_TASK: '·',

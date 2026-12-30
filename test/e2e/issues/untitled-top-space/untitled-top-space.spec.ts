@@ -41,7 +41,7 @@ for (const [name, extra, bodyTop, titleTop] of [
 			host.className = 'markdown-reading-view';
 			document.body.appendChild(host);
 			host.appendChild(container);
-			const block = new w.RichTableReal.TableBlock(container, w.__btSource, w.__btPlugin, w.__btNote, { getSectionInfo: () => null }, 'rv-gap.md:1');
+			const block = new w.RichTableReal.TableBlock(container, w.__btSource, w.__btPlugin, w.__btNote, w.RichTableReal.obsidianBlockNote(w.__btPlugin.app, w.__btNote, { getSectionInfo: () => null }, container), 'rv-gap.md:1');
 			block.load();
 			await new Promise(res => setTimeout(res, 800));
 			const f = container.querySelector('.bt-outer-frame')!.getBoundingClientRect();

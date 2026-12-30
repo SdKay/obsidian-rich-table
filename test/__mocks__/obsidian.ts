@@ -16,7 +16,11 @@ export function stringifyYaml(obj: unknown): string {
 export class App {}
 export class Component {}
 export class MarkdownRenderChild {}
-export class TFile {}
+export class TFile { path = ''; }
+export class FileSystemAdapter {}
+export class FuzzySuggestModal {}
+export class Notice {}
+export const Platform = { isDesktop: false, isDesktopApp: false };
 export class Modal {
 	app: App;
 	contentEl: HTMLElement = {} as HTMLElement;

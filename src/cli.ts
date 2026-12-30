@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parse as parseDoc, stringify as stringifyDoc } from 'yaml';
-import { setYamlAdapter, editBlock, findBlocks, parse, type RichTableOp } from './core';
+import { setYamlAdapter, editBlock, findBlocks, parse, type RichTableOp } from '@sdkxyx/rich-table-core';
 
 // The standalone tool bundles its own YAML: JSON-compatible core schema, so a date such as
 // 2026-07-17 stays text instead of becoming a timestamp.

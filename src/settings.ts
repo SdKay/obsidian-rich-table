@@ -1,10 +1,55 @@
 import { App, PluginSettingTab, Setting, setIcon } from 'obsidian';
 import type BetterTablePlugin from './main';
-import { CTRL_COL_BUTTONS_BY_SCENARIO, ctrlColButtonIcon, type BetterTableSettings, type ChoiceType, type CtrlColButtonId, type CtrlColScenario } from './model';
-import { t, pick, ctrlColButtonLabel, ctrlColScenarioLabel } from './i18n';
+import type { ChoiceType } from '@sdkxyx/rich-table-core/internal';
+import { CTRL_COL_BUTTONS_BY_SCENARIO, ctrlColButtonIcon, type CtrlColButtonId, type CtrlColScenario } from '@sdkxyx/rich-table-render/internal';
+import { t, pick, ctrlColButtonLabel, ctrlColScenarioLabel } from '@sdkxyx/rich-table-render/internal';
 import { ChangelogModal } from './changelogModal';
-import { BUILTIN_THEMES } from './themes';
+import { BUILTIN_THEMES } from '@sdkxyx/rich-table-render/internal';
 import { CELL_PADDING_Y_RANGE, DEFAULT_CELL_PADDING_Y } from './cellPadding';
+
+export interface BetterTableSettings {
+	customChoices: ChoiceType[];
+	/**
+	 * When false (default), all interactive behaviour (hover strips, click-to-edit,
+	 * double-click panels, choice dropdowns) is disabled in Obsidian's reading view.
+	 * Live preview / source mode is never affected by this setting.
+	 */
+	allowReadingViewEdit: boolean;
+	/**
+	 * When true, a single click on a cell enters edit mode *immediately* (no 200ms
+	 * wait), and the style panel moves to Ctrl/Cmd+click (instead of double-click).
+	 * Removes the per-cell 200ms single-vs-double-click disambiguation delay, which
+	 * is the biggest contributor to sluggishness during rapid consecutive editing.
+	 * When false (default), the classic behaviour is kept: single click enters edit
+	 * after a 200ms delay, double click opens the style panel.
+	 */
+	singleClickEdit: boolean;
+	/** Theme id given to tables created from a blank grid or converted from a
+	 *  Markdown table; '' means no theme. Built-in templates keep their own look. */
+	defaultTheme: string;
+	/** Experimental: edit plain text cells in Obsidian's own Markdown editor, so
+	 *  `[[`, `==`, `#` and `/` completions are the real ones. Relies on internal,
+	 *  non-public Obsidian APIs; falls back to the built-in editor if unavailable. */
+	nativeCellEditor: boolean;
+	/** Register Rich Table's read-only view for `.xlsx` files. Read once at load. */
+	ownXlsxFiles: boolean;
+	/** Space in px between a cell's text and its top and bottom border. */
+	cellPaddingY: number;
+	/** An ordered list in a cell counts on from the number its first item is written with, and a line break while editing continues the numbering. */
+	listStartAnyNumber: boolean;
+	/** Per-scenario left-toolbar button visibility (see CtrlColButtonId/
+	 *  CTRL_COL_BUTTONS_BY_SCENARIO above) — each array lists the ids HIDDEN
+	 *  in that scenario; absent/empty means every button for that scenario
+	 *  shows, the pre-existing (and still default) behaviour. The lock button
+	 *  itself is includable here like any other — a user can hide it too, at
+	 *  the cost of needing to hand-edit `locked: false` in the block's own
+	 *  YAML to unlock a table with no button left to do it. */
+	ctrlColHiddenButtons: Record<CtrlColScenario, CtrlColButtonId[]>;
+	/** Last plugin version this install has shown the changelog modal for —
+	 *  absent on a brand-new install, which shows nothing (there's no "update"
+	 *  to summarize yet), just records the current version as the baseline. */
+	lastSeenVersion?: string;
+}
 
 export const DEFAULT_SETTINGS: BetterTableSettings = {
 	customChoices: [],

@@ -3,7 +3,7 @@
  * to switch to, a second sheet. Each names the table that has it (built from the plain one, with the state added),
  * one valid operation for the n-th repetition, and what to look for on the page to know the state is there.
  */
-import type { TableOp, TableOpType } from '../../src/tableEdits';
+import type { TableOp, TableOpType } from '../../../rich-table/packages/render/src/tableEdits';
 import { tableSource, type ColumnKinds, type Evidence } from './tables';
 import { MAX_REPS } from './ops';
 

@@ -1,4 +1,4 @@
-import type { TextEdit } from './highlightText';
+import type { TextEdit } from '@sdkxyx/rich-table-render/internal';
 
 /** The lines a selection touches, as one range plus the lines themselves. */
 function linesOf(text: string, from: number, to: number): { start: number; end: number; lines: string[] } {

@@ -7361,7 +7361,7 @@ var require_dist = __commonJS({
 var import_node_fs = require("node:fs");
 var import_yaml = __toESM(require_dist(), 1);
 
-// src/yamlAdapter.ts
+// node_modules/@sdkxyx/rich-table-core/dist/chunks/chunk-TEQT2X44.js
 var adapter = null;
 function setYamlAdapter(next) {
   adapter = next;
@@ -7372,8 +7372,6 @@ function current() {
 }
 var parseYaml = (source) => current().parse(source);
 var stringifyYaml = (value) => current().stringify(value);
-
-// src/idGen.ts
 function genId(prefix, existing) {
   let id;
   do {
@@ -7382,8 +7380,6 @@ function genId(prefix, existing) {
   existing.add(id);
   return id;
 }
-
-// src/cellValue.ts
 var BLANK = /^[ \t\r\n]+|[ \t\r\n]+$/g;
 var NUMBER = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))$/;
 var trimBlank = (s) => s.replace(BLANK, "");
@@ -7391,8 +7387,6 @@ function numberValue(value) {
   const text = trimBlank(value);
   return NUMBER.test(text) ? Number(text) : null;
 }
-
-// src/formula.ts
 var FUNC_NAMES = /* @__PURE__ */ new Set(["SUM", "AVG", "MIN", "MAX", "COUNT"]);
 var REF_RANGE_RE = /^(r_[0-9a-z]+\.c_[0-9a-z]+)(?::(r_[0-9a-z]+\.c_[0-9a-z]+))?/;
 var NUM_RE = /^\d+(\.\d+)?/;
@@ -7677,8 +7671,6 @@ function recomputeFormulas(model) {
     }
   }
 }
-
-// src/extra.ts
 function leftover(raw, known) {
   const out = {};
   for (const [key, value] of Object.entries(raw)) {
@@ -7702,8 +7694,6 @@ function weave(known, unknown) {
   for (const { at, view } of [...unknown].sort((a, b) => a.at - b.at)) out.splice(Math.min(at, out.length), 0, view);
   return out;
 }
-
-// src/styleTarget.ts
 function parseStyleTarget(target) {
   if (target.includes(":")) {
     const [left, right] = target.split(":", 2);
@@ -7811,8 +7801,6 @@ function matchesHeaderCell(t, colId, model) {
       return false;
   }
 }
-
-// src/tasks/taskFields.ts
 var TASK_FIELDS = [
   { id: "status", label: "Status", sort: "status" },
   { id: "body", label: "Task", sort: "description", align: "left" },
@@ -7830,8 +7818,6 @@ var TASK_FIELDS = [
   { id: "description", label: "Description", sort: "description", align: "left" }
 ];
 var fieldById = (id) => TASK_FIELDS.find((f) => f.id === id);
-
-// src/operations.ts
 var MAX_INSERT_COUNT = 100;
 function insertCount(count) {
   return count !== void 0 && Number.isInteger(count) && count >= 1 ? Math.min(count, MAX_INSERT_COUNT) : 1;
@@ -9181,11 +9167,7 @@ function splitRangeStyleV2(model, rangeTarget, excludeRowId, excludeColId) {
   for (const c of cells) copy(`${c.rowId}.${c.colId}`);
   for (const h of headers) copy(`header.${h.id}`);
 }
-
-// src/tableVersion.ts
 var CURRENT_TABLE_VERSION = 3;
-
-// src/parser.ts
 var AGG_TYPES = ["sum", "avg", "min", "max", "count"];
 function parseTable(source) {
   const yaml = extractFrontmatter(source);
@@ -9520,23 +9502,23 @@ function parseViews(raw) {
     return view;
   }).filter((v) => v !== null);
 }
-
-// src/blockSplice.ts
+function bodyLinesOf(body) {
+  return body.trimEnd() === "" ? [] : body.trimEnd().split("\n");
+}
 function spliceBlock(content, lineStart, lineEnd, body) {
   const lines = content.split("\n");
   const fence = lines[lineStart] ?? "";
   const indent = /^[ \t]*/.exec(fence)[0];
   const eol = fence.endsWith("\r") ? "\r" : "";
-  const bodyLines = body.trimEnd() === "" ? [] : body.trimEnd().split("\n").map((l) => (l === "" ? l : indent + l) + eol);
+  const bodyLines = bodyLinesOf(body).map((l) => (l === "" ? l : indent + l) + eol);
   return [...lines.slice(0, lineStart + 1), ...bodyLines, ...lines.slice(lineEnd)].join("\n");
 }
-
-// src/serializer.ts
 function serializeTable(model) {
   const obj = { version: 2, ...serializeModelFields(model) };
   return ["---", stringifyYaml(obj).trimEnd(), "---", ""].join("\n");
 }
 function serializeWorkbook(workbook) {
+  if (workbook.sheets.length === 0) return "";
   const obj = { version: 2 };
   if (workbook.title) obj.title = workbook.title;
   obj.active_sheet = workbook.activeSheetId;
@@ -9660,8 +9642,6 @@ function serializeModelFields(m) {
   restore(obj, m.extra);
   return obj;
 }
-
-// src/workbookOperations.ts
 var WORKBOOK_OP_TYPE_MAP = {
   "create-sheet": true,
   "delete-sheet": true,
@@ -9724,8 +9704,6 @@ function applyWorkbookOp(workbook, op) {
     }
   }
 }
-
-// src/opCheck.ts
 var ROW_FIELDS = ["rowId", "afterRowId", "beforeRowId", "fromRowId", "toRowId", "anchorRowId", "endRowId", "excludeRowId"];
 var COL_FIELDS = ["colId", "afterColId", "beforeColId", "fromColId", "toColId", "anchorColId", "endColId", "excludeColId", "groupByColId", "dateColId"];
 var ROW_LISTS = ["rowIds"];
@@ -9760,8 +9738,6 @@ function targetTable(doc, sheetId) {
   if (!("sheets" in doc)) return doc;
   return doc.sheets.find((s) => s.id === (sheetId ?? doc.activeSheetId)) ?? doc.sheets[0];
 }
-
-// src/core.ts
 var isWorkbook = (doc) => "sheets" in doc;
 function parse(source) {
   const read = readBlock(source);

@@ -98,3 +98,24 @@ test('a Ctrl+click that switches and starts a rename leaves the rename box focus
 	await expect(page.locator('.bt-sheet-tab-input')).toBeVisible();
 	await expect(page.locator('.bt-sheet-tab-input')).toBeFocused();
 });
+
+test('the copy that stands in for a rebuilt table cannot be typed into, in a rename box as in a cell', async ({ page, renderBlock }) => {
+	// The copy is a clone with no event bindings; a box left writable in it would take the keys of a user who types while the
+	// table is drawn again, and they would be lost.
+	await renderBlock(book());
+	await page.locator('.bt-sheet-tab-active').click();
+	await expect(page.locator('.bt-sheet-tab-input')).toBeVisible();
+	const writable = await page.evaluate(() => {
+		const w = window as unknown as { __btBlock: { unload(): void; handleStructuralOp(op: unknown): void }; __btMount: () => void };
+		w.__btBlock.handleStructuralOp({ type: 'set-theme', theme: 'academic' });
+		const host = document.getElementById('root') as HTMLElement;
+		w.__btBlock.unload();
+		host.replaceChildren();
+		w.__btMount();
+		// Read in the same turn: only the copy is on screen, the real table is frames away.
+		const boxes = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea'));
+		return { boxes: boxes.length, writable: boxes.filter(b => !b.readOnly).length };
+	});
+	expect(writable.boxes, 'the rename box is in the copy, or the check proves nothing').toBeGreaterThan(0);
+	expect(writable.writable).toBe(0);
+});

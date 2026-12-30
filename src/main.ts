@@ -1,29 +1,32 @@
-import { Component, Editor, MarkdownView, Plugin, parseYaml, stringifyYaml } from 'obsidian';
+import { Component, Editor, MarkdownView, Notice, Plugin, getLanguage, parseYaml, stringifyYaml } from 'obsidian';
 import { TaskSource } from './tasks/taskSource';
 import { XlsxFileView, XLSX_VIEW_TYPE } from './xlsxFileView';
 import { enableXlsxView, disableXlsxView, type ViewRegistryLike } from './xlsxViewRegistration';
-import { setYamlAdapter } from './yamlAdapter';
+import { setYamlAdapter } from '@sdkxyx/rich-table-core/internal';
 import { BetterTableSettingTab, DEFAULT_SETTINGS } from './settings';
-import { ChoiceRegistry } from './choiceRegistry';
+import { ChoiceRegistry } from '@sdkxyx/rich-table-render/internal';
 import { TableBlock, refreshAllTableBlocks, waitForBlockAt } from './tableBlock';
-import type { BetterTableSettings } from './model';
+import type { BetterTableSettings } from './settings';
 import { planRichTableBlockInsertion } from './insertRichTableBlock';
-import { planMarkdownTableConversion, type MarkdownTableConversionPlan } from './convertMarkdownTable';
+import { planMarkdownTableConversion, type MarkdownTableConversionPlan } from '@sdkxyx/rich-table-editor/internal';
 import { ChangelogModal, shouldShowChangelog } from './changelogModal';
-import { t } from './i18n';
-import { resolveDefaultTheme } from './themes';
+import { setLanguageSource, t } from '@sdkxyx/rich-table-render/internal';
+import { resolveDefaultTheme } from '@sdkxyx/rich-table-render/internal';
 import { computeCacheKey } from './blockCacheKey';
 import { setNativeEditorEnabled } from './nativeCellEditor';
-import { watchNoteScroll } from './noteScroll';
+import { watchNoteScroll } from '@sdkxyx/rich-table-render/internal';
 import { applyCellPadding } from './cellPadding';
-import { setListStartAnyNumber } from './cellList';
-import { noteEditorOf } from './noteEditor';
-import { addCellHighlightItems, clearCellPickOutside } from './renderEditorMenu';
+import { setListStartAnyNumber } from '@sdkxyx/rich-table-render/internal';
+import { addCellHighlightItems } from './obsidianCellMenu';
+import { addEditorMenuItems } from './editorMenuItems';
+import { clearCellPickOutside } from '@sdkxyx/rich-table-render/internal';
 import { createRichSearchProvider } from './richSearchProvider';
 import type { RichSearchHostApi, RichSearchProvider } from './richSearchApi';
 import { createBlockExportProvider } from './blockExportProvider';
 import type { BlockExportProvider } from './blockExportApi';
 import { SearchPanelFollower } from './searchPanel';
+import { obsidianBlockNote } from './obsidianBlockNote';
+import { SELF_CHECK_MARKER, runHostSelfCheck, selfCheckReport } from './hostSelfCheck';
 export default class BetterTablePlugin extends Plugin {
 	settings!: BetterTableSettings;
 	choiceRegistry!: ChoiceRegistry;
@@ -54,6 +57,7 @@ export default class BetterTablePlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		setYamlAdapter({ parse: parseYaml, stringify: stringifyYaml });
+		setLanguageSource(getLanguage);
 		await this.loadSettings();
 		await this.maybeShowChangelog();
 		this.choiceRegistry = new ChoiceRegistry(this.settings.customChoices);
@@ -79,7 +83,7 @@ export default class BetterTablePlugin extends Plugin {
 		this.registerMarkdownCodeBlockProcessor('rich-table', (source, el, ctx) => {
 			const info = ctx.getSectionInfo(el);
 			const cacheKey = computeCacheKey(ctx.sourcePath, info, () => Math.random().toString(36).slice(2));
-			const block = new TableBlock(el, source, this, ctx.sourcePath, ctx, cacheKey);
+			const block = new TableBlock(el, source, this, ctx.sourcePath, obsidianBlockNote(this.app, ctx.sourcePath, ctx, el), cacheKey);
 			ctx.addChild(block);
 		});
 
@@ -109,15 +113,9 @@ export default class BetterTablePlugin extends Plugin {
 			const editor = this.app.workspace.getActiveViewOfType(MarkdownView)?.editor;
 			if (editor) this.insertRichTableBlock(editor);
 		});
-		// Command-palette entry point (also assignable a hotkey under Settings →
-		// Hotkeys) is the reliable way to reach this: Obsidian's own Live Preview
-		// renders a plain Markdown table as an interactive widget with its OWN
-		// right-click menu (cut/copy/paste, align, clear/delete cell), which
-		// consumes the event before it ever reaches the 'editor-menu' workspace
-		// hook — the editor-menu item below is added too, for Source Mode and
-		// any other case where that widget isn't in the way, but it can't be
-		// the only entry point. editorCheckCallback greys the command out
-		// (rather than acting as a no-op) when the cursor isn't on a table.
+		// The command is also how a user gives this a hotkey (Settings → Hotkeys), and the only way to reach it from a
+		// place with no right-click menu. editorCheckCallback greys it out, rather than acting as a no-op, when the
+		// cursor isn't on a table.
 		this.addCommand({
 			id: 'convert-markdown-table',
 			name: t('convertToRichTable'),
@@ -129,34 +127,35 @@ export default class BetterTablePlugin extends Plugin {
 			},
 		});
 		this.registerDomEvent(activeDocument, 'contextmenu', clearCellPickOutside, true);
-		this.registerEvent(this.app.workspace.on('editor-menu', (menu, given, info) => {
-			// In Live Preview the event is given the editor of the table cell that was clicked; the note's is `info.editor`.
-			const editor = noteEditorOf(given, info);
-			addCellHighlightItems(menu);
-			menu.addItem(item => item
-				.setTitle(t('insertRichTableBlock'))
-				.setIcon('table')
-				.onClick(() => this.insertRichTableBlock(editor)));
-
-			// Only offered when the cursor is actually on a plain Markdown table —
-			// unlike "Insert rich-table block" above, this action has nothing to
-			// do when there's no table there, so it stays out of the menu instead
-			// of appearing as a no-op (see "Evaluating feature requests" in
-			// CLAUDE.md: match how comparable tools only show contextual actions
-			// when they apply).
-			const plan = this.planMarkdownTableConversionAt(editor);
-			if (plan) {
-				menu.addItem(item => item
-					.setTitle(t('convertToRichTable'))
-					.setIcon('table')
-					.onClick(() => this.applyMarkdownTableConversion(editor, plan)));
-			}
-		}));
+		this.registerEvent(this.app.workspace.on('editor-menu', (menu, given, info) => addEditorMenuItems(menu, given, info, {
+			addHighlight: addCellHighlightItems,
+			insert: editor => this.insertRichTableBlock(editor),
+			planConversion: editor => this.planMarkdownTableConversionAt(editor),
+			convert: (editor, plan) => this.applyMarkdownTableConversion(editor, plan),
+		})));
 
 		this.addCommand({
 			id: 'show-changelog',
 			name: t('showChangelogCommand'),
 			callback: () => new ChangelogModal(this.app).open(),
+		});
+		void this.registerHostSelfCheck();
+	}
+
+	/** A developer's command, there only when the plugin's folder holds the marker file; the result goes to a note in tmp/. */
+	private async registerHostSelfCheck(): Promise<void> {
+		const dir = this.manifest.dir;
+		if (!dir || !(await this.app.vault.adapter.exists(`${dir}/${SELF_CHECK_MARKER}`))) return;
+		this.addCommand({
+			id: 'dev-host-check',
+			name: 'Check the host contract (development)',
+			callback: async () => {
+				const failures = await runHostSelfCheck(this.app);
+				const path = 'tmp/rich-table-host-check.md';
+				if (!(await this.app.vault.adapter.exists('tmp'))) await this.app.vault.adapter.mkdir('tmp');
+				await this.app.vault.adapter.write(path, selfCheckReport(this.manifest.version, failures));
+				new Notice(failures.length === 0 ? 'Host check: all passed' : `Host check: ${failures.length} failed, see ${path}`);
+			},
 		});
 	}
 

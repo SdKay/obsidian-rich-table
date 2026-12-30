@@ -1,4 +1,4 @@
-import { measureZoomFactor } from './renderGeometry';
+import { measureZoomFactor } from '@sdkxyx/rich-table-render/internal';
 import { scrollToReveal } from './scrollToCell';
 
 /** Where a search hit is: 1-based sheet coordinates, row 1 being the header row. */
