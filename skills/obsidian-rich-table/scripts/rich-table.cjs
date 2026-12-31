@@ -7361,7 +7361,7 @@ var require_dist = __commonJS({
 var import_node_fs = require("node:fs");
 var import_yaml = __toESM(require_dist(), 1);
 
-// node_modules/@sdkxyx/rich-table-core/dist/chunks/chunk-TEQT2X44.js
+// node_modules/@sdkxyx/rich-table-core/dist/chunks/chunk-WBBZQO2M.js
 var adapter = null;
 function setYamlAdapter(next) {
   adapter = next;
@@ -7450,6 +7450,7 @@ function tokenize(source) {
 function parseFormula(source) {
   const tokens = tokenize(source);
   if (!tokens || tokens.length === 0) return null;
+  if (tokens.filter((t) => t.kind === "lparen" || t.kind === "op" && t.value === "-").length > 500) return null;
   let pos = 0;
   const peek = () => tokens[pos];
   const next = () => tokens[pos++];
@@ -7541,42 +7542,87 @@ function toNumeric(outcome) {
       return outcome;
   }
 }
-function resolveCellOutcome(model, rowId, colId, visiting, memo) {
-  const key = `${rowId}.${colId}`;
-  const cached = memo.get(key);
-  if (cached) return cached;
-  const row = model.rows.find((r) => r.id === rowId);
-  const colExists = model.columns.some((c) => c.id === colId);
-  if (!row || !colExists) {
-    const outcome2 = { kind: "error", code: "#REF!" };
-    memo.set(key, outcome2);
-    return outcome2;
-  }
-  const formulaSrc = row.formulas?.[colId];
-  if (formulaSrc) {
-    if (visiting.has(key)) return { kind: "error", code: "#CIRCULAR!" };
-    visiting.add(key);
-    const ast = parseFormula(formulaSrc);
-    const result = ast ? evaluateAst(model, ast, visiting, memo) : { kind: "error", code: "#VALUE!" };
-    visiting.delete(key);
-    memo.set(key, result);
-    return result;
-  }
-  const raw = (row.cells[colId] ?? "").trim();
-  if (raw === "") {
-    const outcome2 = { kind: "empty" };
-    memo.set(key, outcome2);
-    return outcome2;
-  }
-  const n = numberValue(raw);
-  const outcome = n === null ? { kind: "text" } : { kind: "number", value: n };
-  memo.set(key, outcome);
-  return outcome;
+function openSheet(model) {
+  const rows = /* @__PURE__ */ new Map();
+  model.rows.forEach((row, at) => {
+    if (!rows.has(row.id)) rows.set(row.id, { row, at });
+  });
+  const cols = /* @__PURE__ */ new Map();
+  model.columns.forEach((col, at) => {
+    if (!cols.has(col.id)) cols.set(col.id, at);
+  });
+  return { model, rows, cols, asts: /* @__PURE__ */ new Map(), memo: /* @__PURE__ */ new Map() };
 }
-function rangeIds(list, startId, endId) {
-  const i1 = list.findIndex((x) => x.id === startId);
-  const i2 = list.findIndex((x) => x.id === endId);
-  if (i1 < 0 || i2 < 0) return null;
+function formulaAst(sheet, key, source) {
+  let ast = sheet.asts.get(key);
+  if (ast === void 0) sheet.asts.set(key, ast = parseFormula(source));
+  return ast;
+}
+function readsOf(sheet, ast, out) {
+  switch (ast.kind) {
+    case "ref":
+      out.push([ast.rowId, ast.colId]);
+      break;
+    case "neg":
+      readsOf(sheet, ast.operand, out);
+      break;
+    case "binop":
+      readsOf(sheet, ast.left, out);
+      readsOf(sheet, ast.right, out);
+      break;
+    case "call": {
+      const rowIds = rangeIds(sheet.model.rows, sheet.rows.get(ast.startRowId)?.at, sheet.rows.get(ast.endRowId)?.at);
+      const colIds = rangeIds(sheet.model.columns, sheet.cols.get(ast.startColId), sheet.cols.get(ast.endColId));
+      for (const r of rowIds ?? []) for (const c of colIds ?? []) out.push([r, c]);
+      break;
+    }
+  }
+  return out;
+}
+function resolveCellOutcome(sheet, rowId, colId, visiting) {
+  const stack = [{ rowId, colId, expanded: false }];
+  while (stack.length) {
+    const top = stack[stack.length - 1];
+    const key = `${top.rowId}.${top.colId}`;
+    if (sheet.memo.has(key)) {
+      stack.pop();
+      continue;
+    }
+    const row = sheet.rows.get(top.rowId)?.row;
+    if (!row || !sheet.cols.has(top.colId)) {
+      sheet.memo.set(key, { kind: "error", code: "#REF!" });
+      stack.pop();
+      continue;
+    }
+    const source = row.formulas?.[top.colId];
+    if (!source) {
+      const raw = (row.cells[top.colId] ?? "").trim();
+      const n = raw === "" ? null : numberValue(raw);
+      sheet.memo.set(key, raw === "" ? { kind: "empty" } : n === null ? { kind: "text" } : { kind: "number", value: n });
+      stack.pop();
+      continue;
+    }
+    const ast = formulaAst(sheet, key, source);
+    if (!ast) {
+      sheet.memo.set(key, { kind: "error", code: "#VALUE!" });
+      stack.pop();
+    } else if (!top.expanded) {
+      top.expanded = true;
+      visiting.add(key);
+      for (const [r, c] of readsOf(sheet, ast, []).reverse()) {
+        const read = `${r}.${c}`;
+        if (!sheet.memo.has(read) && !visiting.has(read)) stack.push({ rowId: r, colId: c, expanded: false });
+      }
+    } else {
+      sheet.memo.set(key, evaluateAst(sheet, ast));
+      visiting.delete(key);
+      stack.pop();
+    }
+  }
+  return sheet.memo.get(`${rowId}.${colId}`);
+}
+function rangeIds(list, i1, i2) {
+  if (i1 === void 0 || i2 === void 0) return null;
   const lo = Math.min(i1, i2), hi = Math.max(i1, i2);
   const ids2 = [];
   for (let i = lo; i <= hi; i++) {
@@ -7585,20 +7631,21 @@ function rangeIds(list, startId, endId) {
   }
   return ids2;
 }
-function evaluateAst(model, ast, visiting, memo) {
+function evaluateAst(sheet, ast) {
+  const read = (rowId, colId) => sheet.memo.get(`${rowId}.${colId}`) ?? { kind: "error", code: "#CIRCULAR!" };
   switch (ast.kind) {
     case "num":
       return { kind: "number", value: ast.value };
     case "neg": {
-      const v = evaluateAst(model, ast.operand, visiting, memo);
+      const v = evaluateAst(sheet, ast.operand);
       return v.kind === "error" ? v : { kind: "number", value: -v.value };
     }
     case "ref":
-      return toNumeric(resolveCellOutcome(model, ast.rowId, ast.colId, visiting, memo));
+      return toNumeric(read(ast.rowId, ast.colId));
     case "binop": {
-      const l = evaluateAst(model, ast.left, visiting, memo);
+      const l = evaluateAst(sheet, ast.left);
       if (l.kind === "error") return l;
-      const r = evaluateAst(model, ast.right, visiting, memo);
+      const r = evaluateAst(sheet, ast.right);
       if (r.kind === "error") return r;
       switch (ast.op) {
         case "+":
@@ -7613,14 +7660,14 @@ function evaluateAst(model, ast, visiting, memo) {
       break;
     }
     case "call": {
-      const rowIds = rangeIds(model.rows, ast.startRowId, ast.endRowId);
-      const colIds = rangeIds(model.columns, ast.startColId, ast.endColId);
+      const rowIds = rangeIds(sheet.model.rows, sheet.rows.get(ast.startRowId)?.at, sheet.rows.get(ast.endRowId)?.at);
+      const colIds = rangeIds(sheet.model.columns, sheet.cols.get(ast.startColId), sheet.cols.get(ast.endColId));
       if (!rowIds || !colIds) return { kind: "error", code: "#REF!" };
       const values = [];
       let nonEmptyCount = 0;
       for (const rId of rowIds) {
         for (const cId of colIds) {
-          const outcome = resolveCellOutcome(model, rId, cId, visiting, memo);
+          const outcome = read(rId, cId);
           if (outcome.kind === "error") return outcome;
           if (outcome.kind === "number") {
             values.push(outcome.value);
@@ -7636,9 +7683,9 @@ function evaluateAst(model, ast, visiting, memo) {
         case "AVG":
           return values.length === 0 ? { kind: "error", code: "#VALUE!" } : { kind: "number", value: values.reduce((a, b) => a + b, 0) / values.length };
         case "MIN":
-          return values.length === 0 ? { kind: "error", code: "#VALUE!" } : { kind: "number", value: Math.min(...values) };
+          return values.length === 0 ? { kind: "error", code: "#VALUE!" } : { kind: "number", value: values.reduce((a, b) => Math.min(a, b)) };
         case "MAX":
-          return values.length === 0 ? { kind: "error", code: "#VALUE!" } : { kind: "number", value: Math.max(...values) };
+          return values.length === 0 ? { kind: "error", code: "#VALUE!" } : { kind: "number", value: values.reduce((a, b) => Math.max(a, b)) };
         case "COUNT":
           return { kind: "number", value: nonEmptyCount };
       }
@@ -7652,24 +7699,19 @@ function formatNumber(x) {
   const y = (v - f >= 0.5 ? f + 1 : f) / 100;
   return Math.abs(y) >= 1e21 ? "#NUM!" : String(y);
 }
-function evaluateFormula(model, rowId, colId) {
-  const row = model.rows.find((r) => r.id === rowId);
-  const formulaSrc = row?.formulas?.[colId];
-  if (!formulaSrc) return "";
-  const memo = /* @__PURE__ */ new Map();
-  const visiting = /* @__PURE__ */ new Set([`${rowId}.${colId}`]);
-  const ast = parseFormula(formulaSrc);
-  if (!ast) return "#VALUE!";
-  const result = evaluateAst(model, ast, visiting, memo);
+function formulaValue(sheet, rowId, colId) {
+  if (!sheet.rows.get(rowId)?.row.formulas?.[colId] || !sheet.cols.has(colId)) return "";
+  const result = toNumeric(resolveCellOutcome(sheet, rowId, colId, /* @__PURE__ */ new Set()));
   return result.kind === "error" ? result.code : formatNumber(result.value);
 }
 function recomputeFormulas(model) {
+  const sheet = openSheet(model);
+  const results = [];
   for (const row of model.rows) {
     if (!row.formulas) continue;
-    for (const colId of Object.keys(row.formulas)) {
-      row.cells[colId] = evaluateFormula(model, row.id, colId);
-    }
+    for (const colId of Object.keys(row.formulas)) results.push([row, colId, formulaValue(sheet, row.id, colId)]);
   }
+  for (const [row, colId, value] of results) row.cells[colId] = value;
 }
 function leftover(raw, known) {
   const out = {};

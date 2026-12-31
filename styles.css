@@ -17,8 +17,19 @@
  * hover-only parts start from the values they had with no stylesheet, and would otherwise fade from those
  * to their resting ones in front of the user. */
 .bt-render-root-shell:not(.bt-settled),
-.bt-render-root-shell:not(.bt-settled) * {
+.bt-render-root-shell:not(.bt-settled) *,
+.bt-render-root-shell.bt-hover-carried,
+.bt-render-root-shell.bt-hover-carried * {
 	transition: none !important;
+}
+/* A table drawn anew under the pointer (commitDrawing.ts): what `:hover` on the shell shows, shown before the browser
+ * has worked out that the pointer is over the new elements. */
+.bt-render-root-shell.bt-hover-carried .bt-ctrl-col,
+.bt-render-root-shell.bt-hover-carried .bt-view-scroll,
+.bt-render-root-shell.bt-hover-carried .bt-view-resize,
+.bt-render-root-shell.bt-hover-carried .bt-view-resize-r::after,
+.bt-render-root-shell.bt-hover-carried .bt-view-resize-b::after {
+	opacity: 1;
 }
 
 /* The table's own outer frame — one border wrapping everything visually part
@@ -114,6 +125,11 @@
  * available width and visibly shifting the (centered) table sideways with
  * no change to its own size at all — reported as unacceptable regardless of
  * whether the strips themselves stay positioned correctly through it. */
+/* The sizes below are written for border-box, which Obsidian gives every element and another page does not. With no
+ * specificity, so nothing that sets its own box is changed. */
+:where(.bt-render-root-shell, .bt-render-root-shell *, .bt-cell-panel, .bt-cell-panel *, .bt-host-notice) {
+	box-sizing: border-box;
+}
 /* The whole top reservation (see TOP_STRIP_PAD in renderer.ts) comes from the one
  * --bt-sel-pad value. Doubled class: a host stylesheet padding every div (e.g.
  * `.markdown-rendered div`) must not win. Applies to every table, read-only too. */
@@ -1021,11 +1037,10 @@
 	bottom: 0;
 	left:   0;
 	right:  0;
-	/* Body only: content-row width minus the column adder and vertical scrollbar
-	 * that sit to its right; the shift restores the content row's own centering. */
+	/* Body only: content-row width minus the column adder and vertical scrollbar that sit to its right. Placed by its
+	 * margin, not moved by a transform: a transform would carry it past the edge sticky has pinned it to. */
 	width: calc(min(var(--strip-max-width, 100%), 100%) - 2 * var(--bt-sel-unit));
-	margin-inline: auto;
-	translate: calc(-1 * var(--bt-sel-unit));
+	margin-left: calc((100% - min(var(--strip-max-width, 100%), 100%)) / 2);
 	/* --bt-sel-unit — matches the toolbar/selector/vertical-scrollbar width so
 	 * every left/right-side strip in the symmetry design shares one size. */
 	height: var(--bt-sel-unit);
@@ -3039,20 +3054,47 @@
 	border-radius: 1px;
 }
 .bt-status-scroll {
-	flex: 0 0 var(--bt-status-scroll-w, 120px);
+	flex: 0 1 var(--bt-status-scroll-w, 120px);
+	min-width: 76px;
+	box-sizing: border-box;
 	display: flex;
 	align-items: center;
 	/* Right padding clears the width/corner resize handles; the track stays vertically centered with the other status text. */
 	padding: 0 12px 0 var(--size-4-1);
 }
-/* No overflow to scroll — the thumb fills the whole track instead of
- * disappearing (renderer.ts's syncScrollThumb sets --bt-status-thumb-w to the
- * track's own width for this state): a hidden control here read as broken
- * ("看起来像什么都没有") rather than "the whole table is already visible".
- * Non-interactive since there's nothing to drag to. */
-.bt-status-scroll.bt-status-scroll-empty .bt-status-scroll-thumb {
-	cursor: default;
-	pointer-events: none;
+/* A narrow view puts controls away: see statusBarFit.ts. */
+.bt-status-bar[data-bt-fit] .bt-status-zoom-slider,
+.bt-status-bar[data-bt-fit="2"] > .bt-status-stats,
+.bt-status-bar[data-bt-fit="2"] > .bt-status-sep,
+.bt-status-bar[data-bt-fit="2"] > .bt-status-divider {
+	display: none;
+}
+.bt-status-bar[data-bt-fit="2"] > .bt-status-tabs {
+	flex: 0 1 auto;
+}
+.bt-status-bar[data-bt-fit="2"] > .bt-status-scroll {
+	flex: 1 1 0;
+}
+/* The bar's natural width is measured with the scrollbar in, so its coming and going never resizes the frame. */
+.bt-status-bar.bt-measure-natural > .bt-status-scroll-empty {
+	display: flex;
+}
+.bt-status-bar.bt-measure-natural > .bt-status-divider {
+	display: block;
+}
+/* Without a scrollbar the last control is the zoom, under the corner resize handle: 4px more than the 8px of its own
+ * padding clears the handle, and the same at the start keeps the two ends equal. */
+.bt-status-bar:has(> .bt-status-scroll-empty) {
+	padding-inline: var(--size-4-1);
+}
+/* The scrollbar is measured in (bt-measure-natural), so that padding, which goes with its absence, is not. */
+.bt-status-bar.bt-measure-natural:has(> .bt-status-scroll-empty) {
+	padding-inline: 0;
+}
+/* Nothing to scroll: the rest of the bar moves to the right edge, as far from it as its start is from the left. */
+.bt-status-scroll.bt-status-scroll-empty,
+.bt-status-divider:has(+ .bt-status-scroll-empty) {
+	display: none;
 }
 .bt-status-scroll-track {
 	position: relative;

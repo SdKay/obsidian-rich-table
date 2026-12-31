@@ -514,7 +514,7 @@ test.describe('write-back-rebuild', () => {
 			const w = window as unknown as { __synthetic: string[] };
 			w.__synthetic = [];
 			for (const type of ['mouseenter', 'mouseleave']) {
-				document.addEventListener(type, e => { if (!e.isTrusted && (e.target as HTMLElement).classList?.contains('bt-render-root')) w.__synthetic.push(type); }, true);
+				document.addEventListener(type, e => { if (!e.isTrusted && (e.target as HTMLElement).classList?.contains('bt-render-root-shell')) w.__synthetic.push(type); }, true);
 			}
 			// A real write: the block registers the hover as it queues it, then the page rebuilds it.
 			void (window as unknown as { __btBlock: { handleStructuralOp(op: unknown): Promise<void> } }).__btBlock.handleStructuralOp({ type: 'insert-row', afterRowId: null });

@@ -88,7 +88,7 @@ freezeCols: 1
 ```
 
 ### `viewWidth` / `viewHeight` (number in px, optional)
-Fixed size of the table's viewport, set by dragging the view's edges. Omit for automatic size: width hugs the table (capped at the page, wider tables scroll horizontally) and height grows with the content up to about the screen height, then scrolls inside the view. Only write these when the user asked for a fixed size.
+Fixed size of the table's viewport, set by dragging the view's edges. Omit for automatic size: width hugs the table (capped at the page, wider tables scroll horizontally) and height grows with the content up to about the screen height, then scrolls inside the view. The view never gets narrower than its status bar needs, so a smaller `viewWidth` is shown at that width and kept as written. Only write these when the user asked for a fixed size.
 
 ```yaml
 viewWidth: 640

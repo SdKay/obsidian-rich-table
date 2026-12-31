@@ -103,7 +103,7 @@ test.describe('status bar — custom scrollbar sync (Task 5)', () => {
 	});
 
 	test('the scrollbar track is vertically centered with the other status bar content', { tag: '@geometry' }, async ({ page, renderFull }) => {
-		await renderFull(WIDE);
+		await renderFull(tableSource({ widths: [150, 150, 150, 150, 150], rows: [{ 0: 'a1' }], viewWidth: 480 }));
 		const mid = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; return b.y + b.height / 2; };
 		expect(Math.abs((await mid('.bt-status-scroll-track')) - (await mid('.bt-status-stats')))).toBeLessThanOrEqual(1);
 		expect(Math.abs((await mid('.bt-status-scroll-track')) - (await mid('.bt-status-zoom')))).toBeLessThanOrEqual(1);
@@ -167,21 +167,55 @@ test.describe('status bar — custom scrollbar sync (Task 5)', () => {
 		expect(scrollLeft, 'dragging the thumb all the way right should scroll to the end').toBe(maxScroll);
 	});
 
-	test('the scrollbar fills the whole track when the table has nothing to scroll', { tag: '@geometry' }, async ({ page, renderFull }) => {
+	test('with nothing to scroll, the scrollbar and its divider give up their room and the rest sits at the right', { tag: '@geometry' }, async ({ page, renderFull }) => {
 		await renderFull(NARROW);
+		await expect(page.locator('.bt-status-scroll')).toBeHidden();
+		await expect(page.locator('.bt-status-divider')).toBeHidden();
+		const bar = (await page.locator('.bt-status-bar').boundingBox())!;
+		const zoom = (await page.locator('.bt-status-zoom').boundingBox())!;
+		expect(bar.x + bar.width - (zoom.x + zoom.width)).toBeLessThanOrEqual(13);
+		const corner = (await page.locator('.bt-view-resize-br').boundingBox())!;
+		const value = (await page.locator('.bt-status-zoom-value').boundingBox())!;
+		expect(corner.x - (value.x + value.width)).toBeGreaterThanOrEqual(-0.5);
+	});
+
+	test('the scrollbar follows the view while its edge is dragged, without changing the frame height', { tag: '@geometry' }, async ({ page, renderFull }) => {
+		await renderFull(tableSource({ widths: [150, 150, 150], rows: [{ 0: 'a1' }], viewWidth: 520 }));
 		const scroll = page.locator('.bt-status-scroll');
-		const track = page.locator('.bt-status-scroll-track');
-		const thumb = page.locator('.bt-status-scroll-thumb');
-		await expect(scroll).toHaveClass(/bt-status-scroll-empty/);
+		const height = () => page.locator('.bt-render-root-shell').evaluate(el => el.getBoundingClientRect().height);
+		const before = await height();
+		await expect(scroll).toBeHidden();
+		const h = (await page.locator('.bt-view-resize-r').boundingBox())!;
+		const x = h.x + h.width / 2, y = h.y + h.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x - 160, y, { steps: 20 });
 		await expect(scroll).toBeVisible();
-		const trackWidth = (await track.boundingBox())!.width;
-		const thumbWidth = (await thumb.boundingBox())!.width;
-		expect(thumbWidth).toBeGreaterThanOrEqual(trackWidth - 1);
+		await expect.poll(() => page.locator('.bt-status-scroll-thumb').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(0);
+		expect(await height()).toBe(before);
+		await page.mouse.up();
+	});
+
+	test('a press on the status bar keeps the scrollbar as it is until it ends', { tag: '@geometry' }, async ({ page, renderFull }) => {
+		await renderFull(tableSource({ widths: [150, 150, 150], rows: [{ 0: 'a1' }], viewWidth: 520 }));
+		const scroll = page.locator('.bt-status-scroll');
+		const slider = page.locator('.bt-status-zoom-slider');
+		const box = (await slider.boundingBox())!;
+		await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2, { steps: 10 });
+		await expect.poll(() => page.locator('.bt-table-wrapper').evaluate(el => el.scrollWidth - el.clientWidth)).toBeGreaterThan(1);
+		await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+		await expect(scroll).toBeHidden();
+		await page.mouse.up();
+		await expect(scroll).toBeVisible();
 	});
 
 	test('the scrollbar is visible (not empty) for a table with real overflow', async ({ page, renderFull }) => {
-		await renderFull(WIDE);
+		await renderFull(tableSource({ widths: [150, 150, 150, 150, 150], rows: [{ 0: 'a1' }], viewWidth: 480 }));
 		await expect(page.locator('.bt-status-scroll')).not.toHaveClass(/bt-status-scroll-empty/);
+		await expect(page.locator('.bt-status-scroll')).toBeVisible();
+		await expect(page.locator('.bt-status-divider')).toBeVisible();
 	});
 });
 
@@ -213,7 +247,7 @@ test.describe('status bar — divider drag + persistence (Task 7)', () => {
 	});
 
 	test('a persisted statusBarScrollWidth is applied on render', { tag: '@geometry' }, async ({ page, renderFull }) => {
-		await renderFull(WITH_WIDTH);
+		await renderFull(tableSource({ widths: [150, 150, 150, 150, 150], rows: [{ 0: 'a1' }], viewWidth: 520, statusBarScrollWidth: 200 }));
 		const scroll = page.locator('.bt-status-scroll');
 		// flex-basis (the persisted width) is a content-box size; the element's
 		// own horizontal padding (--size-4-1 each side) adds on top of it in the

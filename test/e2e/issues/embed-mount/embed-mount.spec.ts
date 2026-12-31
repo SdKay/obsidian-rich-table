@@ -124,7 +124,7 @@ test.describe('blocks that look alike, nest, or meet a stylesheet late', () => {
 		}, css);
 		expect(before, 'nothing was measured without a stylesheet').toBe('');
 		const table = page.locator('.rich-table-embed table.bt-table').first();
-		await expect.poll(() => table.evaluate(t => t.style.getPropertyValue('--bt-cell-line-height')), 'the line was widened once the stylesheet arrived').toMatch(/^\d+(\.\d+)?px$/);
+		await expect.poll(() => table.evaluate(t => t.style.getPropertyValue('--bt-cell-line-height')), 'the line was widened once the stylesheet arrived').toMatch(/^\d+(\.\d+)?$/);
 		await expect(page.locator('.bt-render-root-shell').first()).toHaveCSS('visibility', 'visible');
 	});
 });
@@ -531,7 +531,7 @@ test('a line with inline code taller than the line is given room, and the probe 
 	await page.addStyleTag({ content: '.rich-table-embed code { padding: 8px 2px; background: #eee; display: inline-block; }' });
 	await mountWith(page, oneCell('text `code` text'), '<p>text <code>code</code> text</p>');
 	const table = page.locator('.rich-table-embed table.bt-table').first();
-	await expect.poll(() => table.evaluate(t => t.style.getPropertyValue('--bt-cell-line-height')), 'the line was widened').toMatch(/^\d+(\.\d+)?px$/);
+	await expect.poll(() => table.evaluate(t => t.style.getPropertyValue('--bt-cell-line-height')), 'the line was widened').toMatch(/^\d+(\.\d+)?$/);
 	expect(await page.locator('.rich-table-embed tbody td').first().evaluate(el => [...el.querySelectorAll('span')].filter(s => s.textContent === '\u00a0' || s.textContent === ' ').length), 'the probe is taken away').toBe(0);
 });
 

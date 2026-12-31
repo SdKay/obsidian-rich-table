@@ -72,7 +72,30 @@ test('two stacked lines of inline code no longer visually overlap after the fix 
 	expect(after.overlap).toBe(false);
 });
 
-test('a table with no inline code is left untouched', async ({ page, renderReal }) => {
+test('the widened line grows with a cell\'s own font size', { tag: '@geometry' }, async ({ page, renderReal }) => {
+	await renderReal(`---
+version: 2
+columns:
+  - { id: c_0, name: A, width: 200 }
+  - { id: c_1, name: B, width: 200 }
+rows:
+  - { id: r_0, cells: { c_0: alpha, c_1: big } }
+styles:
+  - { target: r_0.c_1, size: 33 }
+---
+`);
+	await page.addStyleTag({ content: CHUNKY_CODE_CSS.replace('font-size: 16px;', '') });
+	await page.locator('.bt-td').first().evaluate(cell => { cell.innerHTML = '<p><code>alpha</code></p>'; });
+	await page.locator('.bt-td').nth(1).evaluate(cell => { cell.innerHTML = '<p>Large<br>font</p>'; });
+
+	await page.evaluate(() => window.RichTableReal.applyCodeLineHeightFix(document.querySelector('table.bt-table')));
+
+	const big = await page.locator('.bt-td p').nth(1).evaluate(p => ({ font: parseFloat(getComputedStyle(p).fontSize), line: parseFloat(getComputedStyle(p).lineHeight) }));
+	expect(big.font).toBe(33);
+	expect(big.line).toBeGreaterThanOrEqual(big.font);
+});
+
+test('a table with no inline code is left untouched',async ({ page, renderReal }) => {
 	await renderReal(SOURCE);
 	await page.addStyleTag({ content: CHUNKY_CODE_CSS });
 
