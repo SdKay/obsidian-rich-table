@@ -9,6 +9,11 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: readonly ChangelogEntry[] = [
+	{ version: "1.8.0", date: "2026-12-31", changes: [
+		"docs: redo the pictures of both READMEs in their own language, and list the other places a table can be shown",
+		"feat: narrower views, no flicker after an edit, and fixes for large tables",
+		"refactor: draw tables with the shared rich-table packages, which also frees what earlier drawings held",
+	] },
 	{ version: "1.7.7", date: "2026-12-13", changes: [
 		"fix: a tall panel no longer pushes its Apply button out of the window",
 		"feat: sheet tabs can be used from the keyboard",
